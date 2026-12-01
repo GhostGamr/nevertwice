@@ -1,0 +1,9 @@
+# NeverTwice progress
+
+## 1 · Repository audit
+
+- Verified the working tree, local and remote branches, checkpoint and initial commit. The original README and icon are the only tracked inputs.
+- Implemented but unverified, partially implemented, and broken application features at baseline: none. There was no application.
+- Missing: phases 2–12, source, tests, environment template, separate original specification and budget. The continuation request supplies the acceptance criteria used here.
+- Baseline make test and make dev both failed because no targets existed. No frontend or backend could start. No OpenAI, Meko or Postgres variables were set. No MCP SDK was installed.
+- Meko public reference was accessible. Hosted tools/list returned HTTP 401 without authentication. Authenticated tool inventory, permission checks, actual success payloads, indexing, promotion and model access require external configuration. No cloud resources provisioned.
