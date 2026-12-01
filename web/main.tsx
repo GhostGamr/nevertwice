@@ -52,7 +52,7 @@ function Gaps({gaps,run,busy}:{gaps:Gap[];run:(fn:()=>Promise<void>)=>void;busy:
   {['indexing','indexed','no_improvement'].includes(g.state)&&<button disabled={busy} onClick={()=>run(async()=>setIndex({id:g.id,result:await api('/gaps/'+g.id+'/verify',{})}))}>Check indexing and verify retrieval</button>}
   {index?.id===g.id?<Json value={index.result}/>:g.report?<Json value={g.report}/>:null}</article>)}</>;
 }
-import {Proof} from './proof';
+const Proof=React.lazy(()=>import('./proof').then(m=>({default:m.Proof})));
 function App(){
   const [page,setPage]=useState<Page>('Support inbox'),[theme,setTheme]=useState(()=>localStorage.getItem('nt-theme')||'light'),[nav,setNav]=useState(false);
   const [items,setItems]=useState<Case[]>([]),[catalog,setCatalog]=useState<Scenario[]>([]),[gaps,setGaps]=useState<Gap[]>([]),[health,setHealth]=useState<{database:string;missing:string[]}>(),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[err,error]=useState(''),[filter,search]=useState('');
@@ -80,7 +80,7 @@ function App(){
     {shown.length===0?<Empty title={filter?'No matching tickets':'Your inbox is clear'}>{filter?'Try a different search.':'Submit a customer issue or run a scenario from the simulation library.'}</Empty>:shown.map(t=><button className="ticketrow" key={t.id} onClick={()=>open(t.id)}><span><small>{t.customer_id} · {t.id.slice(0,8)}</small><strong>{t.title}</strong><small>{t.agent??'Awaiting triage'}</small></span><Badge s={t.status}/><ChevronRight size={16}/></button>)}</div></>}
     {page==='Human review'&&<HumanReview items={items} busy={busy} run={run} open={open}/>}
     {page==='Knowledge gaps'&&<Gaps gaps={gaps} busy={busy} run={run}/>}
-    {page==='Proof dashboard'&&<Proof/>}</>}</section></main>
+    {page==='Proof dashboard'&&<React.Suspense fallback={<p>Loading measurements…</p>}><Proof/></React.Suspense>}</>}</section></main>
     {compose&&<Dialog title="New support ticket" close={()=>composeTicket(false)}><form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void run(()=>submit(String(f.get('title')),String(f.get('description')),String(f.get('customer'))));}}><label>Merchant<select name="customer">{catalog.map(s=><option value={s.id} key={s.id}>{s.merchant} · {s.region}</option>)}</select></label><label>Subject<input required maxLength={160} name="title"/></label><label>Ticket description<textarea required maxLength={4000} name="description"/></label><button disabled={busy}>Submit ticket</button></form></Dialog>}
     {library&&<Dialog title="Simulation library" close={()=>showLibrary(false)}>{catalog.map(s=><button className="ticketrow" disabled={busy} key={s.id} onClick={()=>run(()=>submit(s.title,s.description,s.id))}><span><small>{s.merchant} · {s.region}</small><strong>{s.title}</strong></span><ArrowRight size={16}/></button>)}</Dialog>}
     {id&&<TicketDetails id={id} close={()=>open(null)} refresh={()=>void reload()}/>}

@@ -82,3 +82,7 @@ test('fallback shortfall requires draft approval and completed indexing before m
   const report=await verifyGap(g.id,m);assert.equal('after' in report&&report.after,.88);
   assert.equal((await db().query('SELECT state FROM knowledge_gaps WHERE id=$1',[g.id])).rows[0].state,'closed');
 });
+import {metrics} from '../server/metrics';
+test('dashboard aggregates actual workflow rows and leaves unrun evaluation unavailable',async()=>{
+  const m=await metrics();assert.equal(m.resolved,3);assert.equal(m.verified,2);assert.equal(m.closed,1);assert.equal(m.evaluation,null);assert.equal(m.agents[0].resolved,3);
+});

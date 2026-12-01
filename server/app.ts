@@ -7,6 +7,7 @@ import {createTicket,ticket,traces} from './store';
 import {processTicket,scopedMeko} from './workflow';
 import {preview,promote,review,reviewInput} from './review';
 import {approveGap,draftGap,inspectLearning,verifyGap} from './gaps';
+import {metrics} from './metrics';
 import {scenarios} from './catalog';
 import {Meko} from './meko';
 const uuid=z.uuid();
@@ -77,6 +78,7 @@ export function app(){
       return verifyGap(id,m);
     });res.json(result??{saved:true});
   });
+  a.get('/api/metrics',async(_req,res)=>res.json(await metrics()));
   a.get('/api/meko',async(_req,res)=>res.json(await scoped(null,async m=>{const d=await m.describe();return {name:d.datapack_name,grant:d.grant,memories:d.memory_count,shared:d.collective_memory_count,tools:await m.inventory()};})));
   a.use('/api',(_req,res)=>res.status(404).json({error:'Unknown API route'}));
   a.use((e:unknown,_req:express.Request,res:express.Response,_next:express.NextFunction)=>{

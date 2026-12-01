@@ -43,3 +43,7 @@ Implemented responsive light/dark inbox, simulation library, custom ticket form,
 ## 10 · Evaluation harness
 
 Implemented all 28 cases across three arms, equivalent specialist model and evidence, rubric and blinded model grading, execution ledgers, per-case exports, summaries, isolated namespace and explicit scoped cleanup. make eval-plan printed maximum usage. Twelve tests and production compilation passed. The full run is gated by an isolated existing datapack, remaining budget, configured models and interactive confirmation. No evaluation result has been claimed.
+
+## 11 · Proof dashboard
+
+Added live operational and agent metrics, app-observed quota estimates, completed-evaluation-only paired savings, false reuse, first/repeat costs and Recharts views. Thirteen tests, typecheck and production build passed. No live ticket or evaluation measurements exist yet; denominator-free metrics display an em dash.
