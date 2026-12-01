@@ -19,3 +19,7 @@ Read official MCP, REST, AMP, upload and promotion documentation and inspected u
 ## 4 · Database
 
 Transactional versioned migrations, six merchant datasets, scoped parameterized SQL tools, existing AMP DSN support and a native local Postgres fallback added. Ran make seed twice on the same cluster, both returned six customers. SQL guard tests passed. No AMP connection was configured.
+
+## 5 · Knowledge ingestion
+
+Added five runbooks and the documented presigned upload and indexing protocol. Klarna starts without a runbook. Corpus, file transport and indexing unit tests passed. Uploading and indexing in a real datapack require configuration and a human-triggered ingestion command.
