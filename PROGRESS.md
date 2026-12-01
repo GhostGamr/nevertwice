@@ -27,3 +27,7 @@ Added five runbooks and the documented presigned upload and indexing protocol. K
 ## 6 · Ticket workflow
 
 Added traced triage, search, policy thresholds, model-based applicability with current SQL corroboration, diagnosis, escalation, artifact hashing, explicit memory creation, conversation trace capture and token metering. Seven tests passed, including a complete SOLVE path with real isolated Postgres and test-only service doubles. Hosted end-to-end attribution and retrieval remain unverified.
+
+## 7 · Human review and collective learning
+
+Approve, correct and reject act on the original writer's memory; exact-content promotion checks the reviewed remote text, confirmation digest and returned IDs. Human verification influences retrieval within a confidence band. Eight tests passed, including stale previews, absent confirmation, approval, correction, rejection and a second ticket's attributed reuse. Service doubles cover permission-dependent writes; hosted promotion still requires owner/maintainer access.

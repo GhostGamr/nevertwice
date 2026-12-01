@@ -51,3 +51,24 @@ test('fresh SQL evidence, search before diagnosis, durable learning and measured
   assert.match(String(memory.get('m0')),/Region: DE/);
   assert.equal((await db().query("SELECT sum(total_tokens) FROM usage_ledger WHERE ticket_id=$1",[first])).rows[0].sum,'16');
 });
+import {preview,promote,review} from '../server/review';
+test('human approval, stale/absent confirmation, exact promotion and cross-agent retrieval',async()=>{
+  await review(first,{action:'approve'},service);
+  const p=await preview(first,service);
+  assert.match(p.text,/Human verification: approved/);
+  await assert.rejects(promote(first,false,p.digest,service));await assert.rejects(promote(first,true,'old',service));
+  await promote(first,true,p.digest,service);assert.equal((await ticket(first)).shared,true);
+  recall=true;
+  const repeat=await createTicket('DE authentication issue','Checkout challenge expires','alder');
+  await processTicket(repeat,{service,llm});
+  const log=await traces(repeat);
+  assert.equal((await ticket(repeat)).policy,'REUSE');
+  assert.equal(log.find(r=>r.stage==='search').agent,'nt-triage');
+  assert.equal(log.find(r=>r.stage==='search').detail.items[0].agent,'nt-payments');
+  await review(repeat,{action:'correct',cause:'Revised cause',fix:'Revised fix',reason:'Previous diagnosis incomplete'},service);
+  assert.match((await preview(repeat,service)).text,/Revised fix/);
+  const third=await createTicket('Third case','Challenge expired','alder');await processTicket(third,{service,llm});
+  const mid=String((await ticket(third)).data.memoryId);
+  await review(third,{action:'reject',reason:'Insufficient evidence'},service);
+  assert.equal(memory.has(mid),false);await assert.rejects(preview(third,service));
+});
