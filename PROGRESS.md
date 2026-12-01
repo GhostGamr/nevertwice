@@ -11,3 +11,7 @@
 ## 2 · Environment
 
 Node/TypeScript dependencies and lockfile, configuration template, secret exclusions, Make targets and role-configured OpenAI structured output adapter added. make setup and adapter import/configuration check passed. SDK reports MCP 1.32.2. Model probes and token reporting against a live account await model names and key.
+
+## 3 · Meko adapter
+
+Read official MCP, REST, AMP, upload and promotion documentation and inspected upstream Go wire types at yugabyte/meko 2e1416b. Added runtime discovery and schema validation, explicit datapack routing, MCP envelope/search adapters and authenticated REST describe. Three adapter/parser tests passed. Safe hosted HTTP 401 and public REST health fixtures are captured. Successful authenticated MCP payloads, permission checks and cloud smoke remain gated.
