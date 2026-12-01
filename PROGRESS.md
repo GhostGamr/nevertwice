@@ -39,3 +39,7 @@ Added curator inspection of native shortfalls, trace-based fallback, evidence-ba
 ## 9 · Frontend and API
 
 Implemented responsive light/dark inbox, simulation library, custom ticket form, SSE detail view, review/sharing and gap interfaces with a loopback JSON API. Ten tests, TypeScript and Vite production build passed. make dev served the dashboard and proxied health against real local Postgres. Initial proof view reads recorded resolutions; evaluation comparisons follow in phases 10–11. Hosted UI actions await credentials.
+
+## 10 · Evaluation harness
+
+Implemented all 28 cases across three arms, equivalent specialist model and evidence, rubric and blinded model grading, execution ledgers, per-case exports, summaries, isolated namespace and explicit scoped cleanup. make eval-plan printed maximum usage. Twelve tests and production compilation passed. The full run is gated by an isolated existing datapack, remaining budget, configured models and interactive confirmation. No evaluation result has been claimed.
