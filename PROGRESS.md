@@ -35,3 +35,7 @@ Approve, correct and reject act on the original writer's memory; exact-content p
 ## 8 · Knowledge gaps
 
 Added curator inspection of native shortfalls, trace-based fallback, evidence-backed drafting, digest-bound human approval, index status and same-query retrieval replay. Nine tests passed, including the fallback through measured closure. Native self-learning fields and actual hosted retrieval improvement await an authorized live run.
+
+## 9 · Frontend and API
+
+Implemented responsive light/dark inbox, simulation library, custom ticket form, SSE detail view, review/sharing and gap interfaces with a loopback JSON API. Ten tests, TypeScript and Vite production build passed. make dev served the dashboard and proxied health against real local Postgres. Initial proof view reads recorded resolutions; evaluation comparisons follow in phases 10–11. Hosted UI actions await credentials.

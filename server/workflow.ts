@@ -11,7 +11,7 @@ export const routeSchema=z.object({agent:z.enum(['payments','platform']),categor
 export const resolutionSchema=z.object({resolved:z.boolean(),cause:z.string(),fix:z.string(),evidenceQuote:z.string(),rationale:z.string(),usedIds:z.array(z.string())});
 export const applicabilitySchema=z.object({applies:z.boolean(),evidenceQuote:z.string(),reason:z.string()});
 type Evidence=Awaited<ReturnType<typeof sqlRead>>[];
-export function corroborated(quote:string,evidence:Evidence){
+export function corroborated(quote:string,evidence:{rows:Record<string,unknown>[]}[]){
   return quote.trim().length>=4 && evidence.some(e=>e.rows.some(r=>Object.values(r).some(v=>typeof v==='string'&&v.toLowerCase().includes(quote.toLowerCase()))));
 }
 export const resolutionPrompt='Diagnose this ticket from scoped current evidence. Escalate if it does not explain the specific reported symptom. State a safe proposed resolution, cite a verbatim distinctive observation or code from a database field, and identify retrieved item IDs actually supporting it. Never claim to have performed a fix.';
