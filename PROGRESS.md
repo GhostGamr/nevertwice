@@ -15,3 +15,7 @@ Node/TypeScript dependencies and lockfile, configuration template, secret exclus
 ## 3 · Meko adapter
 
 Read official MCP, REST, AMP, upload and promotion documentation and inspected upstream Go wire types at yugabyte/meko 2e1416b. Added runtime discovery and schema validation, explicit datapack routing, MCP envelope/search adapters and authenticated REST describe. Three adapter/parser tests passed. Safe hosted HTTP 401 and public REST health fixtures are captured. Successful authenticated MCP payloads, permission checks and cloud smoke remain gated.
+
+## 4 · Database
+
+Transactional versioned migrations, six merchant datasets, scoped parameterized SQL tools, existing AMP DSN support and a native local Postgres fallback added. Ran make seed twice on the same cluster, both returned six customers. SQL guard tests passed. No AMP connection was configured.

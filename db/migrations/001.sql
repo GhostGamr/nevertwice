@@ -1,0 +1,13 @@
+CREATE TABLE customers (id text PRIMARY KEY, merchant text NOT NULL, region text NOT NULL);
+CREATE TABLE orders (id text PRIMARY KEY, customer_id text NOT NULL REFERENCES customers, amount_cents int NOT NULL, currency text NOT NULL);
+CREATE TABLE payment_attempts (id text PRIMARY KEY, order_id text NOT NULL REFERENCES orders, method text NOT NULL, status text NOT NULL, response_code text NOT NULL, idempotency_key text, created_at timestamptz NOT NULL);
+CREATE TABLE webhook_deliveries (id text PRIMARY KEY, customer_id text NOT NULL REFERENCES customers, response_code int NOT NULL, signature_version text NOT NULL, receiver_version text NOT NULL);
+CREATE TABLE deploys (id text PRIMARY KEY, customer_id text NOT NULL REFERENCES customers, version text NOT NULL, change_note text NOT NULL);
+CREATE TABLE incidents (id text PRIMARY KEY, customer_id text NOT NULL REFERENCES customers, observed_at timestamptz NOT NULL, observation text NOT NULL);
+CREATE TABLE tickets (id uuid PRIMARY KEY, title text NOT NULL, description text NOT NULL, customer_id text NOT NULL REFERENCES customers, status text NOT NULL DEFAULT 'queued', agent text, policy text, review text NOT NULL DEFAULT 'pending', shared boolean NOT NULL DEFAULT false, data jsonb NOT NULL DEFAULT '{}', eval_run uuid, created_at timestamptz DEFAULT now(), finished_at timestamptz);
+CREATE TABLE decision_traces (id bigserial PRIMARY KEY, ticket_id uuid NOT NULL REFERENCES tickets, stage text NOT NULL, agent text NOT NULL, detail jsonb NOT NULL, at timestamptz DEFAULT now());
+CREATE INDEX ON decision_traces(ticket_id,id);
+CREATE TABLE usage_ledger (id bigserial PRIMARY KEY, ticket_id uuid REFERENCES tickets, agent text NOT NULL, kind text NOT NULL, operation text NOT NULL, model text, input_tokens int, output_tokens int, total_tokens int, at timestamptz DEFAULT now());
+CREATE TABLE knowledge_gaps (id uuid PRIMARY KEY, ticket_id uuid UNIQUE REFERENCES tickets, query text NOT NULL, before_score real, after_score real, source text NOT NULL, state text NOT NULL DEFAULT 'open', draft text, document_key text, report jsonb, log_id text);
+CREATE TABLE eval_runs (id uuid PRIMARY KEY, started_at timestamptz DEFAULT now(), completed_at timestamptz, model text NOT NULL, datapack text UNIQUE NOT NULL, status text NOT NULL);
+CREATE TABLE eval_results (run_id uuid REFERENCES eval_runs, arm text NOT NULL, case_id text NOT NULL, result jsonb NOT NULL, PRIMARY KEY(run_id,arm,case_id));
