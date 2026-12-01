@@ -23,3 +23,7 @@ Transactional versioned migrations, six merchant datasets, scoped parameterized 
 ## 5 · Knowledge ingestion
 
 Added five runbooks and the documented presigned upload and indexing protocol. Klarna starts without a runbook. Corpus, file transport and indexing unit tests passed. Uploading and indexing in a real datapack require configuration and a human-triggered ingestion command.
+
+## 6 · Ticket workflow
+
+Added traced triage, search, policy thresholds, model-based applicability with current SQL corroboration, diagnosis, escalation, artifact hashing, explicit memory creation, conversation trace capture and token metering. Seven tests passed, including a complete SOLVE path with real isolated Postgres and test-only service doubles. Hosted end-to-end attribution and retrieval remain unverified.

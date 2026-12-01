@@ -1,0 +1,53 @@
+import test,{before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import net from 'node:net';
+import {db,startDb,seed,stopDb} from '../server/db';
+import {processTicket} from '../server/workflow';
+import {createTicket,ticket,traces} from '../server/store';
+import {type Obj} from '../server/meko';
+import type {Reasoner} from '../server/llm';
+import {hash} from '../server/config';
+const dir=mkdtempSync(join(tmpdir(),'nt-test-'));
+before(async()=>{
+  delete process.env.AMP_DATABASE_URL;delete process.env.DATABASE_URL;
+  const server=net.createServer();await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
+  process.env.NT_LOCAL_PORT=String((server.address() as net.AddressInfo).port);
+  await new Promise<void>(resolve=>server.close(()=>resolve()));process.env.NT_LOCAL_DIR=dir;
+  await startDb();await seed();
+});
+after(async()=>{await stopDb();rmSync(dir,{recursive:true,force:true});});
+const memory=new Map<string,string>();
+let recall=false;
+const service={has:async()=>true,call:async(name:string,_agent:string,_conv:string,a:Obj={}):Promise<Obj>=>{
+  switch(name){
+    case 'conversation_create':return {id:'test-conversation'};
+    case 'context_search':return {results:{memory:recall?[...memory].map(([id,text])=>({id,memory:text,score:.9,agent_id:'nt-payments'})):[],knowledge_base:[],conversation:{hits:[]}}};
+    case 'knowledgebase_search':return {results:[]};
+    case 'artifact_put':return {content_hash:hash(Buffer.from(String(a.content_base64),'base64').toString())};
+    case 'memory_add':{const id='m'+memory.size;memory.set(id,String(a.text));return {results:[{id}]};}
+    case 'memory_get_by_id':return {memory:memory.get(String(a.memory_id))};
+    case 'memory_update':memory.set(String(a.memory_id),String(a.text));return {status:'updated'};
+    case 'memory_promote':return {inserted_ids:a.memory_ids};
+    case 'memory_delete_by_id':memory.delete(String(a.memory_id));return {status:'deleted'};
+    default:return {status:'accepted'};
+  }
+}};
+const llm:Reasoner={async ask(_role,schema,instruction,_data,observe){
+  await observe({model:'unit-test',input:5,output:3,total:8});
+  if(instruction.startsWith('Classify'))return schema.parse({agent:'payments',category:'card',read:'payments',runbookQuery:'3DS'});
+  if(instruction.startsWith('Does'))return schema.parse({applies:true,evidenceQuote:'sca_callback_timeout',reason:'matching callback error'});
+  return schema.parse({resolved:true,cause:'SCA callback timeout',fix:'Extend challenge window',evidenceQuote:'sca_callback_timeout',rationale:'Issuer callback missed deadline',usedIds:recall?['m0']:[]});
+}};
+let first:string;
+test('fresh SQL evidence, search before diagnosis, durable learning and measured usage',async()=>{
+  first=await createTicket('EU cards failing','DE issuer timeouts','alder');
+  await processTicket(first,{service,llm});
+  const t=await ticket(first),trace=await traces(first);
+  assert.equal(t.status,'resolved');assert.equal(t.policy,'SOLVE');assert.ok(t.data.artifact);
+  assert.ok(trace.findIndex(r=>r.stage==='search')<trace.findIndex(r=>r.stage==='sql_read'));
+  assert.match(String(memory.get('m0')),/Region: DE/);
+  assert.equal((await db().query("SELECT sum(total_tokens) FROM usage_ledger WHERE ticket_id=$1",[first])).rows[0].sum,'16');
+});
