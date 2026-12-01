@@ -72,3 +72,13 @@ test('human approval, stale/absent confirmation, exact promotion and cross-agent
   await review(third,{action:'reject',reason:'Insufficient evidence'},service);
   assert.equal(memory.has(mid),false);await assert.rejects(preview(third,service));
 });
+import {inspectLearning,draftGap,approveGap,verifyGap} from '../server/gaps';
+test('fallback shortfall requires draft approval and completed indexing before measured replay',async()=>{
+  const g=(await db().query('SELECT id FROM knowledge_gaps WHERE ticket_id=$1',[first])).rows[0];
+  const m={has:async()=>false,call:async(name:string)=>name==='knowledgebase_upload_document'?{already_uploaded:true,key:'document'}:name==='knowledgebase_document_status'?{state:'completed'}:name==='context_search'?{results:{knowledge_base:[{chunk_text:'support runbook',rerank_score:.88}]}}:{}};
+  assert.match((await inspectLearning(m)).source,/fallback/);
+  await draftGap(g.id,m,{ask:async(_role,schema)=>schema.parse({markdown:'Approved content'})});
+  await assert.rejects(approveGap(g.id,'stale',m));await approveGap(g.id,hash('Approved content'),m);
+  const report=await verifyGap(g.id,m);assert.equal('after' in report&&report.after,.88);
+  assert.equal((await db().query('SELECT state FROM knowledge_gaps WHERE id=$1',[g.id])).rows[0].state,'closed');
+});

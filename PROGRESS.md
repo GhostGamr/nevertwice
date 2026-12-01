@@ -31,3 +31,7 @@ Added traced triage, search, policy thresholds, model-based applicability with c
 ## 7 · Human review and collective learning
 
 Approve, correct and reject act on the original writer's memory; exact-content promotion checks the reviewed remote text, confirmation digest and returned IDs. Human verification influences retrieval within a confidence band. Eight tests passed, including stale previews, absent confirmation, approval, correction, rejection and a second ticket's attributed reuse. Service doubles cover permission-dependent writes; hosted promotion still requires owner/maintainer access.
+
+## 8 · Knowledge gaps
+
+Added curator inspection of native shortfalls, trace-based fallback, evidence-backed drafting, digest-bound human approval, index status and same-query retrieval replay. Nine tests passed, including the fallback through measured closure. Native self-learning fields and actual hosted retrieval improvement await an authorized live run.
