@@ -40,12 +40,11 @@ export const gemini: Reasoner = {
         },
       })
       .catch((err: unknown) => {
+        const status = err instanceof ApiError ? err.status : undefined;
+        const retryable = status !== undefined && [408, 429, 500, 502, 503, 504].includes(status);
         throw new Fault(
-          502,
-          'Gemini request failed (' +
-            (err instanceof ApiError ? err.status : 'connection') +
-            ') for ' +
-            role,
+          retryable ? 503 : 502,
+          'Gemini request failed (' + (status ?? 'connection') + ') for ' + role,
         );
       });
 

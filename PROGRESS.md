@@ -64,3 +64,7 @@ Added the requested setup, architecture/API, capability, evaluation, demo and su
 ## Gemini provider change
 
 The LLM requirement now uses the Gemini Developer API. The role-specific environment settings, workflow, curator, evaluation and smoke command use Google's SDK and structured JSON schemas. The usage ledger records Gemini's reported input, candidate output and total token counts. Total can include thinking tokens. OpenAI configuration and the OpenAI SDK have been removed. Live Gemini access and free-tier availability remain unverified until a key and account-accessible model IDs are configured.
+
+## Gemini 503 follow-up
+
+The configured Gemini 3.8 Flash produced a live 504 deadline error. A minimal structured-output call to Gemini 3.5 Flash-Lite succeeded and returned usage metadata. Updated the local role settings to Gemini 3.5 Flash-Lite. Retried two synthetic tickets through the full Meko workflow; Gemini calls and Meko searches completed, and the payment evidence reached specialist diagnosis. The models escalated both tickets based on their interpretation of the recorded evidence. Added retryable states for upstream 408/429/5xx errors and safe pre-learning retries. The full suite now has 17 passing tests and the production build passes. Live results are recorded in the local ticket ledger only.

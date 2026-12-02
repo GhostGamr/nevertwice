@@ -219,10 +219,11 @@ function TicketDetails({
             {item.agent}
             <b>{item.policy}</b>
           </div>
-          {item.data.error && item.status !== 'resolved' ? (
+          {item.data.error &&
+          ['blocked', 'failed', 'needs_reconciliation'].includes(item.status) ? (
             <p role="alert">{String(item.data.error)}</p>
           ) : null}
-          {item.status === 'blocked' && (
+          {['blocked', 'failed'].includes(item.status) && (
             <button
               onClick={() => api('/tickets/' + id + '/process', {}).catch((e) => error(message(e)))}
             >

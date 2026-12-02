@@ -92,7 +92,10 @@ export async function processTicket(
 ) {
   return locked(id, async () => {
     const t = await ticket(id);
-    if (!['queued', 'blocked'].includes(t.status))
+    if (
+      !['queued', 'blocked'].includes(t.status) &&
+      !(t.status === 'failed' && !t.data.learningStarted && !t.data.artifact && !t.data.memoryId)
+    )
       throw new Fault(409, 'Ticket has already entered processing');
     const m = options.service ?? scopedMeko(id, options.pack),
       llm = options.llm ?? gemini;
@@ -122,7 +125,7 @@ export async function processTicket(
         });
       };
     try {
-      await record('triage', { title: t.title }, {}, 'processing');
+      await record('triage', { title: t.title }, { error: null }, 'processing');
       if (!options.llm && (!process.env.GEMINI_API_KEY || !process.env.GEMINI_SPECIALIST_MODEL))
         throw new Fault(503, 'Configure GEMINI_API_KEY and GEMINI_SPECIALIST_MODEL');
       const created = await call('conversation_create', { session_id: id, title: t.title });
