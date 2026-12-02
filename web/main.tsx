@@ -284,68 +284,100 @@ function HumanReview({
       digest: string;
     } | null>(null);
   const resolved = items.filter((t) => t.status === 'resolved');
+  const escalated = items.filter((t) => t.status === 'escalated');
   return (
     <>
-      {resolved.length === 0 ? (
-        <Empty title="No resolutions to review">
-          Resolved tickets and their learnings will appear here.
-        </Empty>
-      ) : (
-        resolved.map((t) => (
-          <article key={t.id}>
-            <div className="sectiontitle">
-              <button className="link" onClick={() => open(t.id)}>
-                {t.title}
+      {escalated.length > 0 && (
+        <div className="reviewgroup">
+          <div className="sectiontitle">
+            <h2>Needs attention</h2>
+            <span className="badge">{escalated.length}</span>
+          </div>
+          {escalated.map((t) => (
+            <article key={t.id}>
+              <div className="sectiontitle">
+                <button className="link" onClick={() => open(t.id)}>
+                  {t.title}
+                </button>
+                <Badge s="escalated" />
+              </div>
+              <p>
+                {t.customer_id} · {t.agent ?? 'Unassigned'}
+              </p>
+              <p>{t.description}</p>
+              <button className="quiet" onClick={() => open(t.id)}>
+                Review ticket
               </button>
-              <Badge s={t.shared ? 'shared' : t.review} />
-            </div>
-            <p>{t.agent}</p>
-            <div className="tags">
-              {t.review === 'pending' ? (
-                <>
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      run(async () => {
-                        await api('/tickets/' + t.id + '/review', { action: 'approve' });
-                      })
-                    }
-                  >
-                    Approve
-                  </button>
-                  {(['correct', 'reject'] as const).map((action) => (
-                    <button
-                      className="quiet"
-                      key={action}
-                      onClick={() => setEdit({ id: t.id, action })}
-                    >
-                      {pretty(action)}
-                    </button>
-                  ))}
-                </>
-              ) : (
-                !t.shared &&
-                t.review !== 'rejected' && (
-                  <button
-                    onClick={() =>
-                      run(async () =>
-                        setPreview({
-                          ...(await api<{ text: string; notice: string; digest: string }>(
-                            '/tickets/' + t.id + '/promotion',
-                          )),
-                          ticket: t.id,
-                        }),
-                      )
-                    }
-                  >
-                    Preview promotion
-                  </button>
-                )
-              )}
-            </div>
-          </article>
-        ))
+            </article>
+          ))}
+        </div>
       )}
+      {resolved.length === 0 && escalated.length === 0 ? (
+        <Empty title="Nothing needs review">
+          Resolved learnings and escalated tickets will appear here.
+        </Empty>
+      ) : resolved.length > 0 ? (
+        <div className="reviewgroup">
+          <div className="sectiontitle">
+            <h2>Resolved learnings</h2>
+            <span className="badge">{resolved.length}</span>
+          </div>
+          {resolved.map((t) => (
+            <article key={t.id}>
+              <div className="sectiontitle">
+                <button className="link" onClick={() => open(t.id)}>
+                  {t.title}
+                </button>
+                <Badge s={t.shared ? 'shared' : t.review} />
+              </div>
+              <p>{t.agent}</p>
+              <div className="tags">
+                {t.review === 'pending' ? (
+                  <>
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          await api('/tickets/' + t.id + '/review', { action: 'approve' });
+                        })
+                      }
+                    >
+                      Approve
+                    </button>
+                    {(['correct', 'reject'] as const).map((action) => (
+                      <button
+                        className="quiet"
+                        key={action}
+                        onClick={() => setEdit({ id: t.id, action })}
+                      >
+                        {pretty(action)}
+                      </button>
+                    ))}
+                  </>
+                ) : (
+                  !t.shared &&
+                  t.review !== 'rejected' && (
+                    <button
+                      onClick={() =>
+                        run(async () =>
+                          setPreview({
+                            ...(await api<{ text: string; notice: string; digest: string }>(
+                              '/tickets/' + t.id + '/promotion',
+                            )),
+                            ticket: t.id,
+                          }),
+                        )
+                      }
+                    >
+                      Preview promotion
+                    </button>
+                  )
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : null}
       {edit && (
         <Dialog
           title={edit.action === 'correct' ? 'Correct resolution' : 'Reject resolution'}
