@@ -12,7 +12,7 @@ export function summarize(rows:Result[]){
     reuse:rate(reused.length,rows.length),falseReuse:rate(reused.filter(r=>!r.correct).length,reused.length),
     firstTokens:avg(rows.filter(r=>r.occurrence==='first')),repeatTokens:avg(rows.filter(r=>r.occurrence==='repeat')),novelTokens:avg(rows.filter(r=>r.occurrence==='novel'))};
 }
-export const projection={cases:28,arms:3,context_search:28,memory_add:28,knowledgebase_search:28,memory_search:0,conversation_add_message:28,searchable_turns:28,
+export const projection={cases:28,arms:3,context_search:56,memory_add:28,knowledgebase_search:56,memory_search:28,conversation_add_message:28,searchable_turns:28,
   initial_documents:5,conversation_create:28,artifact_put:28,track_token_usage:84,maxAgentModelCalls:196,judgeCalls:84};
 export const freeLimits={context_search:1000,memory_add:10000,knowledgebase_search:1000,memory_search:1000,conversation_add_message:1000,searchable_turns:2000};
 export function passesRubric(item:Example,answer:{resolved:boolean;cause:string;fix:string}){

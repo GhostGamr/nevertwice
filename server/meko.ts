@@ -1,5 +1,6 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import type {Transport} from '@modelcontextprotocol/sdk/shared/transport.js';
 import type {Tool} from '@modelcontextprotocol/sdk/types.js';
 import Ajv from 'ajv';
 import { Fault, required } from './config';
@@ -27,7 +28,10 @@ export function payload(raw:unknown):Obj {
     try { result=obj(JSON.parse(stringField(obj(block),'text'))); }
     catch { throw new MekoError(envelope.isError?'tool_error':'unexpected_payload'); }
   }
-  if (envelope.isError || result.error || result.detail) {
+  if (typeof result.result==='string') {
+    try {result=obj(JSON.parse(result.result));} catch {throw new MekoError('unexpected_structured_result');}
+  }
+  if (envelope.isError || result.error || obj(result.detail).code || obj(result.detail).error) {
     const code=obj(result.error).code ?? obj(result.detail).code ?? result.error ?? result.code;
     throw new MekoError(typeof code==='string' && /^[\w-]{1,64}$/.test(code)?code:'tool_error');
   }
@@ -35,13 +39,13 @@ export function payload(raw:unknown):Obj {
 }
 export class Meko implements MemoryService {
   private session?:Promise<{client:Client; tools:Map<string,Tool>}>;
-  constructor(readonly pack=process.env.MEKO_DATAPACK_ID, readonly meter?:(name:string,agent:string,conv:string)=>Promise<void>) {}
+  constructor(readonly pack=process.env.MEKO_DATAPACK_ID, readonly meter?:(name:string,agent:string,conv:string)=>Promise<void>, private readonly transport?:Transport) {}
   private async connect() {
     required('MEKO_API_KEY');
     if (!this.pack) throw new Fault(503,'Configure MEKO_DATAPACK_ID');
     const client=new Client({name:'nevertwice',version:'0.1.0'});
     try {
-      await client.connect(new StreamableHTTPClientTransport(new URL('https://mcp.mekodata.ai/mcp'),{
+      await client.connect(this.transport??new StreamableHTTPClientTransport(new URL('https://mcp.mekodata.ai/mcp'),{
         requestInit:{headers:{Authorization:'Bearer '+required('MEKO_API_KEY'),'User-Agent':'NeverTwice/0.1'}}
       }));
       const tools=new Map<string,Tool>();
@@ -87,7 +91,8 @@ export function parseSearch(raw:Obj) {
   for (const source of ['memory','knowledge_base','conversation']) {
     const bucket=buckets[source];
     const items=Array.isArray(bucket)?bucket:obj(bucket).hits??obj(bucket).results;
-    const declared=obj(raw.source_status)[source]??obj(bucket).status;
+    const sourceReport=obj(raw.source_status)[source];
+    const declared=typeof sourceReport==='string'?sourceReport:obj(sourceReport).status??obj(bucket).status;
     status[source]=typeof declared==='string'?declared:Array.isArray(items)?'searched':'unavailable';
     if (!Array.isArray(items)) continue;
     for(const row of items.map(obj)){

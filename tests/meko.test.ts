@@ -20,3 +20,21 @@ test('REST client scopes request, extracts data and refuses HTTP failure',async(
     assert.equal(data.grant,'owner');await assert.rejects(m.describe(async()=>new Response(null,{status:403})),/REST_403/);
   } finally {if(prior)process.env.MEKO_API_KEY=prior;else delete process.env.MEKO_API_KEY;}
 });
+import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
+import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
+import {z} from 'zod';
+test('SDK handshake, tool discovery, scoped calls and cloud JSON-string wrapper',async()=>{
+  const env=process.env.MEKO_API_KEY;process.env.MEKO_API_KEY='unit-test-only';
+  const [clientTransport,serverTransport]=InMemoryTransport.createLinkedPair();
+  const server=new McpServer({name:'test-only',version:'1'});
+  const schema={query:z.string(),datapack_id:z.string(),conversation_id:z.string(),agent_id:z.string()};
+  server.registerTool('context_search',{inputSchema:schema},async(args)=>({content:[{type:'text',text:JSON.stringify(args)}],structuredContent:{result:JSON.stringify(args)}}));
+  await server.connect(serverTransport);
+  const m=new Meko('specified-pack',undefined,clientTransport);
+  try{
+    assert.deepEqual(await m.inventory(),['context_search']);
+    assert.deepEqual(await m.call('context_search','nt-platform','conv',{query:'ticket'}),{query:'ticket',datapack_id:'specified-pack',conversation_id:'conv',agent_id:'nt-platform'});
+    await assert.rejects(m.call('context_search','a','b',{}),/schema_mismatch/);
+    await assert.rejects(m.call('memory_add','a','b'),/unavailable/);
+  }finally{await m.close();await server.close();if(env)process.env.MEKO_API_KEY=env;else delete process.env.MEKO_API_KEY;}
+});

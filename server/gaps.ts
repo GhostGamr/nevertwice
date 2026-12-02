@@ -16,10 +16,10 @@ export async function inspectLearning(m:MemoryService){
   const conv=randomUUID(),fallback='Ticket search trace fallback';
   try{
     for(const name of ['selflearning_status','selflearning_shortfalls','selflearning_verify'])if(!await m.has(name))return {source:fallback,reason:name+' unavailable'};
-    const status=await m.call('selflearning_status',agent,conv,{last:'14d'});
+    const status=await m.call('selflearning_status',agent,conv,{});
     const shortfalls:Obj[]=[];
     for(const todo of entriesWith(status,'todo_id')){
-      shortfalls.push(await m.call('selflearning_shortfalls',agent,conv,{todo_id:todo.todo_id,last:'14d',page:1}));
+      shortfalls.push(await m.call('selflearning_shortfalls',agent,conv,{todo_id:todo.todo_id,page:1}));
     }
     for(const row of entriesWith(shortfalls,'log_id')){
       if(typeof row.query==='string')await db().query("UPDATE knowledge_gaps SET log_id=$1,source='Meko self-learning' WHERE query=$2 AND state='open'",[row.log_id,row.query]);
@@ -42,7 +42,7 @@ export async function draftGap(id:string,m:MemoryService,llm:Reasoner=openai){
     const draft=await llm.ask('CURATOR',z.object({markdown:z.string()}),'Write a concise Markdown support runbook. Include scope, symptoms, version/region, verification steps, remediation and escalation. Ground each factual claim in supplied evidence. Return the document for human approval.',
       {query:g.query,resolution:t.data.answer,evidence:t.data.evidence},async u=>{
         await usage(t.id,agent,'llm','draft',u);
-        if(u.total!==null&&u.input!==null&&u.output!==null)await m.call('track_token_usage',agent,String(t.data.conversation),{name:'curator draft',model:u.model,input_tokens:u.input,output_tokens:u.output,total_tokens:u.total});
+        if(u.total!==null&&u.input!==null&&u.output!==null&&await m.has('track_token_usage'))await m.call('track_token_usage',agent,String(t.data.conversation),{name:'curator draft',model:u.model,input_tokens:u.input,output_tokens:u.output,total_tokens:u.total});
       });
     if(!draft.markdown.trim())throw new Fault(502,'Empty runbook draft');
     await db().query("UPDATE knowledge_gaps SET draft=$2,state='draft' WHERE id=$1",[id,draft.markdown]);

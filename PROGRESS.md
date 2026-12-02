@@ -47,3 +47,7 @@ Implemented all 28 cases across three arms, equivalent specialist model and evid
 ## 11 · Proof dashboard
 
 Added live operational and agent metrics, app-observed quota estimates, completed-evaluation-only paired savings, false reuse, first/repeat costs and Recharts views. Thirteen tests, typecheck and production build passed. No live ticket or evaluation measurements exist yet; denominator-free metrics display an em dash.
+
+## 12 · Submission and verification
+
+Added the requested setup, architecture/API, capability, evaluation, demo and submission documents. Implemented the credential-aware smoke check, SDK discovery transport test, Cloud JSON-string response parsing, direct-source recovery, specialist retrieval and exact prior-fix reuse. The planner includes worst-case recovery searches. make smoke verified PostgreSQL and explicitly skipped hosted Meko and all OpenAI probes. Fourteen tests and the production build passed. The full hosted demo, actual savings, AMP and authenticated response fixtures remain pending.
