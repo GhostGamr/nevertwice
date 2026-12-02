@@ -171,6 +171,13 @@ function TicketDetails({
   close: () => void;
   refresh: () => void;
 }) {
+  const normalizeDetail = (detail: Detail): Detail => ({
+    ...detail,
+    data: detail.data && typeof detail.data === 'object' ? detail.data : {},
+    events: Array.isArray(detail.events) ? detail.events : [],
+    usage: Array.isArray(detail.usage) ? detail.usage : [],
+    comments: Array.isArray(detail.comments) ? detail.comments : [],
+  });
   const [item, set] = useState<Detail>(),
     [err, error] = useState(''),
     [live, connection] = useState('Connecting'),
@@ -188,7 +195,7 @@ function TicketDetails({
         resolve,
       });
       setComment('');
-      set(await api<Detail>('/tickets/' + id));
+      set(normalizeDetail(await api<Detail>('/tickets/' + id)));
       refresh();
     } catch (e) {
       error(message(e));
@@ -202,7 +209,7 @@ function TicketDetails({
     const load = async () => {
       const order = ++sequence;
       try {
-        const d = await api<Detail>('/tickets/' + id);
+        const d = normalizeDetail(await api<Detail>('/tickets/' + id));
         if (alive && order === sequence) {
           set(d);
           error('');
