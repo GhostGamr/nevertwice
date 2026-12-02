@@ -27,6 +27,7 @@ All desk agents use the same application datapack. Triage owns the conversation,
 
 - Promotion moves the selected memory out of private storage into team-visible shared knowledge. The one-way action requires a datapack owner or maintainer. The backend re-reads the exact reviewed text before acting.
 - If native self-learning is unavailable or permission is denied, the curator uses the application's recorded weak KB searches and a Meko KB replay. The UI reports the source. A missing Meko connection blocks remote actions.
+- If MCP discovery omits artifact storage, promotion, document upload authorization or indexing status, the adapter uses the documented equivalent Meko REST route. Writes that return an error are never replayed through a second transport. Promotion and artifact traces identify the transport.
 - A deployment lacking memory deletion retains the remote memory and records local exclusion. Missing token tracking retains measured counts in the PostgreSQL ledger. A missing mandatory writing capability or an unexpected response surfaces as a failed or blocked operation.
 - The Free limits in the planner are lifetime account allowances. Deleting data does not restore them. The dashboard counts locally observed calls. Other clients and account activity may consume the same budget.
 - Cloud AMP requires an existing reachable writer DSN. With no AMP DSN the sidebar identifies development PostgreSQL. Setup never provisions a cloud database, datapack or network endpoint.
@@ -34,6 +35,6 @@ All desk agents use the same application datapack. Triage owns the conversation,
 
 ## Evidence collected without credentials
 
-The hosted REST health response and the hosted MCP 401 response are in tests/fixtures/. Success-envelope handling was checked against the official upstream wire implementation at commit 2e1416b and exercised with an in-memory MCP SDK transport. Authenticated hosted tool inventory and successful response fixtures are still pending. The smoke command records hosted tool names only after canary cleanup succeeds.
+The hosted REST health response and the hosted MCP 401 response are in tests/fixtures/. Success-envelope handling was checked against the official upstream wire implementation at commit 2e1416b and exercised with an in-memory MCP SDK transport. Authenticated hosted tool inventory and successful response fixtures are still pending. After successful canary cleanup the smoke command saves discovered tool names and allowlisted response shapes. Shape fixtures omit literal values and user-specific keys.
 
 [Official MCP catalog and quotas](https://docs.mekodata.ai/reference/mcp-server/) · [REST API and upload protocol](https://docs.mekodata.ai/reference/datapack-api/) · [Self-learning](https://docs.mekodata.ai/concepts/how-meko-learns/self-learning/) · [AMP connection](https://docs.mekodata.ai/use-meko/amp/) · [Upstream implementation](https://github.com/yugabyte/meko/tree/2e1416b/src/meko/internal)

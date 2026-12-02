@@ -1,6 +1,9 @@
 # Evaluation methodology and measured findings
 
+<!-- measured:start -->
 **Live evaluation status** — no approved full evaluation has been run. Token savings, accuracy, latency and false-reuse measurements remain unavailable. Unit-test token counts are test inputs and are excluded from every demo dashboard.
+
+<!-- measured:end -->
 
 ## Protocol
 

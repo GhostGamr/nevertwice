@@ -51,3 +51,11 @@ Added live operational and agent metrics, app-observed quota estimates, complete
 ## 12 · Submission and verification
 
 Added the requested setup, architecture/API, capability, evaluation, demo and submission documents. Implemented the credential-aware smoke check, SDK discovery transport test, Cloud JSON-string response parsing, direct-source recovery, specialist retrieval and exact prior-fix reuse. The planner includes worst-case recovery searches. make smoke verified PostgreSQL and explicitly skipped hosted Meko and all OpenAI probes. Fourteen tests and the production build passed. The full hosted demo, actual savings, AMP and authenticated response fixtures remain pending.
+
+### Final acceptance audit
+
+- **Verified locally** — a clean clone installed from the lockfile, applied the seed twice with six merchants, passed local smoke, typecheck, production build and tests, and served both processes with make dev. Two independent ticket submissions produced durable blocked traces via the Vite proxy and SSE. The proof API reported zero resolved tickets and an unavailable evaluation.
+- **Additional checks** — exercised the frontend HTTP client against Express and real PostgreSQL, isolated advisory locks from worker queries, handled database disconnects without logging a driver object, and tested recovery after an interrupted worker. Human review shows stored memory text; SQL trace events render rows. Indexing is polled after approval. Documented REST fallback routes and sanitized canary response-shape capture are implemented.
+- **Implemented, awaiting live verification** — hosted MCP discovery and writes, existing AMP connectivity, configured OpenAI models, native self-learning, exact promotion and cross-specialist shared KB retrieval. No cloud key, datapack or model ID was supplied.
+- **Unmeasured** — comparative evaluation, hosted indexing improvement and two full hosted demo rehearsals. make eval-plan is safe without credentials. No cloud resource was provisioned and no full evaluation ran.
+- **Specification boundary** — the separate original specification and any stricter event-specific Free budget were absent. The provided continuation requirements and official Meko Free allowances guided implementation.

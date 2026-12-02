@@ -19,7 +19,7 @@ make test
 make dev
 ```
 
-Open **http://127.0.0.1:5173**. Vite proxies requests to the API on port 4310. Stop both processes with Ctrl+C. The web interface, inbox, simulation library, evidence database and tests run without external credentials. Submitting a ticket stores it and records a blocked trace when an integration is missing. Restart the API after configuring the environment, then choose **Retry processing** on the ticket.
+Open **http://127.0.0.1:5173**. Vite proxies requests to the API on port 4310. Stop both processes with Ctrl+C. For the built interface, run `make build` then `npm run api` and open http://127.0.0.1:4310. The web interface, inbox, simulation library, evidence database and tests run without external credentials. Submitting a ticket stores it and records a blocked trace when an integration is missing. Restart the API after configuring the environment, then choose **Retry processing** on the ticket.
 
 ## Configuration
 
