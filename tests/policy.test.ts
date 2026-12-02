@@ -19,6 +19,9 @@ test('exact confidence boundaries and current evidence required', () => {
     },
   ];
   assert.ok(corroborated('callback_timeout', evidence));
+  assert.ok(corroborated('sca_callback_timeout_30s', evidence));
+  assert.ok(corroborated('429', [{ rows: [{ response_code: 429 }] }]));
+  assert.ok(!corroborated('42', [{ rows: [{ response_code: 429 }] }]));
   assert.ok(!corroborated('signature mismatch', evidence));
   assert.ok(!corroborated('', evidence));
 });

@@ -81,3 +81,41 @@ export const traces = async (id: string, after = 0) =>
       after,
     ])
   ).rows;
+
+
+export async function addTicketComment(
+  id: string,
+  visibility: 'internal' | 'customer',
+  body: string,
+  resolve = false,
+) {
+  return tx(async (c) => {
+    const current = (
+      await c.query('SELECT status,eval_run FROM tickets WHERE id=$1 FOR UPDATE', [id])
+    ).rows[0];
+    if (!current) throw new Fault(404, 'Ticket not found');
+    if (current.eval_run) throw new Fault(409, 'Evaluation tickets cannot be changed by an operator');
+    if (resolve && (visibility !== 'customer' || current.status !== 'escalated')) {
+      throw new Fault(409, 'Send a customer reply to resolve an escalated ticket');
+    }
+    const commentId = randomUUID();
+    await c.query(
+      'INSERT INTO ticket_comments(id,ticket_id,author,visibility,body) VALUES($1,$2,$3,$4,$5)',
+      [commentId, id, 'human', visibility, body],
+    );
+    const stage = resolve
+      ? 'human_resolved'
+      : visibility === 'customer'
+        ? 'customer_reply'
+        : 'human_note';
+    await c.query(
+      'INSERT INTO decision_traces(ticket_id,stage,agent,detail) VALUES($1,$2,$3,$4)',
+      [id, stage, 'human', { commentId, visibility, body }],
+    );
+    await c.query(
+      "UPDATE tickets SET status=CASE WHEN $2 THEN 'resolved' ELSE status END, data=CASE WHEN $2 THEN data||jsonb_build_object('humanResolution',true) ELSE data END, finished_at=CASE WHEN $2 THEN now() ELSE finished_at END WHERE id=$1",
+      [id, resolve],
+    );
+    return { id: commentId, stage };
+  });
+}

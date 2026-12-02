@@ -173,7 +173,29 @@ function TicketDetails({
 }) {
   const [item, set] = useState<Detail>(),
     [err, error] = useState(''),
-    [live, connection] = useState('Connecting');
+    [live, connection] = useState('Connecting'),
+    [comment, setComment] = useState(''),
+    [visibility, setVisibility] = useState<'internal' | 'customer'>('internal'),
+    [savingComment, setSavingComment] = useState(false);
+  const postComment = async (as: 'internal' | 'customer', resolve = false) => {
+    if (!comment.trim()) return;
+    setSavingComment(true);
+    error('');
+    try {
+      await api('/tickets/' + id + '/comments', {
+        visibility: as,
+        body: comment.trim(),
+        resolve,
+      });
+      setComment('');
+      set(await api<Detail>('/tickets/' + id));
+      refresh();
+    } catch (e) {
+      error(message(e));
+    } finally {
+      setSavingComment(false);
+    }
+  };
   useEffect(() => {
     let alive = true,
       sequence = 0;
@@ -233,6 +255,48 @@ function TicketDetails({
           {item.data.answer && typeof item.data.answer === 'object' ? (
             <Resolution answer={item.data.answer as Record<string, unknown>} />
           ) : null}
+          <article className="conversation">
+            <div className="sectiontitle">
+              <h3>Conversation and notes</h3>
+              <span className="meta">{item.comments.length} entries</span>
+            </div>
+            {item.comments.length === 0 ? (
+              <p>No replies or notes yet.</p>
+            ) : (
+              <div className="commentlist">
+                {item.comments.map((entry) => (
+                  <div className={'comment ' + entry.visibility} key={entry.id}>
+                    <div className="sectiontitle">
+                      <strong>{entry.visibility === 'customer' ? 'Customer reply' : 'Internal note'}</strong>
+                      <span className="meta">{new Date(entry.created_at).toLocaleString()}</span>
+                    </div>
+                    <p>{entry.body}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            <label>
+              Add
+              <select value={visibility} onChange={(e) => setVisibility(e.target.value as 'internal' | 'customer')}>
+                <option value="internal">Internal note</option>
+                <option value="customer">Customer reply</option>
+              </select>
+            </label>
+            <label>
+              Message
+              <textarea value={comment} maxLength={4000} onChange={(e) => setComment(e.target.value)} placeholder="Write a note or customer response…" />
+            </label>
+            <div className="tags">
+              <button type="button" className="quiet" disabled={savingComment || !comment.trim()} onClick={() => void postComment(visibility)}>
+                {visibility === 'internal' ? 'Add internal note' : 'Send reply'}
+              </button>
+              {item.status === 'escalated' && (
+                <button type="button" disabled={savingComment || !comment.trim()} onClick={() => void postComment('customer', true)}>
+                  Send reply &amp; resolve ticket
+                </button>
+              )}
+            </div>
+          </article>
           <div className="sectiontitle">
             <h3>Decision trace</h3>
             <span className="meta">{live}</span>
@@ -283,7 +347,7 @@ function HumanReview({
       notice: string;
       digest: string;
     } | null>(null);
-  const resolved = items.filter((t) => t.status === 'resolved');
+  const resolved = items.filter((t) => t.status === 'resolved' && t.has_memory);
   const escalated = items.filter((t) => t.status === 'escalated');
   return (
     <>
@@ -306,7 +370,7 @@ function HumanReview({
               </p>
               <p>{t.description}</p>
               <button className="quiet" onClick={() => open(t.id)}>
-                Review ticket
+                Reply, comment, or resolve
               </button>
             </article>
           ))}

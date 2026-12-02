@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import net from 'node:net';
 import { db, startDb, seed, stopDb } from '../server/db';
 import { processTicket } from '../server/workflow';
-import { createTicket, ticket, traces } from '../server/store';
+import { addTicketComment, createTicket, ticket, traces } from '../server/store';
 import { type Obj } from '../server/meko';
 import type { Reasoner } from '../server/llm';
 import { hash } from '../server/config';
@@ -195,6 +195,27 @@ test('dashboard aggregates actual workflow rows and leaves unrun evaluation unav
   assert.equal(m.closed, 1);
   assert.equal(m.evaluation, null);
   assert.equal(m.agents[0].resolved, 3);
+});
+test('human operators can add an internal note, reply to a customer, and resolve an escalation', async () => {
+  const id = await createTicket('Operator follow-up', 'Needs a human response', 'orbit');
+  await db().query("UPDATE tickets SET status='escalated' WHERE id=$1", [id]);
+  const note = await addTicketComment(id, 'internal', 'Checked the account evidence.');
+  assert.equal(note.stage, 'human_note');
+  const reply = await addTicketComment(
+    id,
+    'customer',
+    'The evidence confirms the expected settlement timing.',
+    true,
+  );
+  assert.equal(reply.stage, 'human_resolved');
+  const t = await ticket(id);
+  assert.equal(t.status, 'resolved');
+  assert.equal(t.data.humanResolution, true);
+  assert.equal(
+    (await db().query('SELECT count(*) FROM ticket_comments WHERE ticket_id=$1', [id])).rows[0]
+      .count,
+    '2',
+  );
 });
 import { recoverInterrupted } from '../server/workflow';
 test('restart makes interrupted diagnosis retryable and holds ambiguous learning for reconciliation', async () => {

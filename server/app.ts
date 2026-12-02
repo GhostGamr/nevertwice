@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { db } from './db';
 import { dbMode, Fault, hash, missing, safeError } from './config';
-import { createTicket, ticket, traces } from './store';
+import { addTicketComment, createTicket, ticket, traces } from './store';
 import { processTicket, scopedMeko } from './workflow';
 import { preview, promote, review, reviewInput } from './review';
 import { approveGap, draftGap, inspectLearning, verifyGap } from './gaps';
@@ -59,7 +59,7 @@ export function app() {
     res.json(
       (
         await db().query(
-          'SELECT id,title,description,customer_id,status,agent,policy,review,shared,created_at FROM tickets WHERE eval_run IS NULL ORDER BY created_at DESC',
+          "SELECT id,title,description,customer_id,status,agent,policy,review,shared,(data ? 'memoryId') AS has_memory,(data ? 'humanResolution') AS human_resolution,created_at FROM tickets WHERE eval_run IS NULL ORDER BY created_at DESC",
         )
       ).rows,
     ),
@@ -76,6 +76,10 @@ export function app() {
     res.json({
       ...t,
       events: await traces(id),
+      comments: (await db().query(
+        'SELECT id,author,visibility,body,created_at FROM ticket_comments WHERE ticket_id=$1 ORDER BY created_at,id',
+        [id],
+      )).rows,
       usage: (
         await db().query(
           'SELECT agent,kind,operation,model,input_tokens,output_tokens,total_tokens FROM usage_ledger WHERE ticket_id=$1 ORDER BY id',
@@ -134,6 +138,15 @@ export function app() {
     const timer = setInterval(() => void send(), 1500);
     res.on('close', () => clearInterval(timer));
     await send();
+  });
+  a.post('/api/tickets/:id/comments', async (req, res) => {
+    const id = uuid.parse(req.params.id);
+    const input = z.object({
+      visibility: z.enum(['internal', 'customer']),
+      body: string,
+      resolve: z.boolean().default(false),
+    }).parse(req.body);
+    res.status(201).json(await addTicketComment(id, input.visibility, input.body, input.resolve));
   });
   a.post('/api/tickets/:id/review', async (req, res) => {
     const id = uuid.parse(req.params.id),

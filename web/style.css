@@ -541,3 +541,4 @@ td {
   margin: 0;
   overflow-wrap: anywhere;
 }
+.commentlist{display:grid;gap:10px;margin:14px 0}.comment{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:12px}.comment.internal{border-left-color:#b78437}.comment .sectiontitle{align-items:center}.comment p{white-space:pre-wrap;color:var(--ink);margin-bottom:0}.conversation textarea{min-height:100px}

@@ -38,19 +38,23 @@ export const applicabilitySchema = z.object({
 });
 type Evidence = Awaited<ReturnType<typeof sqlRead>>[];
 export function corroborated(quote: string, evidence: { rows: Record<string, unknown>[] }[]) {
+  const claimed = quote.trim().toLowerCase();
   return (
-    quote.trim().length >= 4 &&
+    claimed.length >= 2 &&
     evidence.some((e) =>
       e.rows.some((r) =>
         Object.values(r).some(
-          (v) => typeof v === 'string' && v.toLowerCase().includes(quote.toLowerCase()),
+          (v) => {
+            if (typeof v === 'number' || typeof v === 'boolean') return String(v) === claimed;
+            return typeof v === 'string' && v.toLowerCase().includes(claimed);
+          },
         ),
       ),
     )
   );
 }
 export const resolutionPrompt =
-  'Diagnose this ticket from scoped current evidence. Escalate if it does not explain the specific reported symptom. State a safe proposed resolution, cite a verbatim distinctive observation or code from a database field, and identify retrieved item IDs actually supporting it. Never claim to have performed a fix.';
+  'For demo tickets, solve the issue yourself whenever current SQL evidence supports a clear, safe customer-facing answer. A support issue can be resolved by explaining a confirmed normal process, expected settlement date, or safe next step even when no backend change is needed. Put the actual customer response and any proposed remediation in fix. Set resolved=true when the evidence explains the symptom and this response addresses it. Escalate only when evidence is missing, conflicting, does not explain the symptom, or a decision or risky action needs human authorization. evidenceQuote MUST be exactly one distinctive scalar value copied from current SQL evidence (for example, a response code or version); do not combine field names and multiple values. Identify only retrieved item IDs actually used. Never claim to have performed a fix, sent a payment, issued a refund, or changed configuration.';
 export const routePrompt =
   'Classify this Acme Pay issue. Assign payments for checkout, charges, refunds or payment failures; platform for webhooks, API, tiers or infrastructure. Choose the most informative named SQL read and a concise runbook query.';
 export async function rankHits(hits: Hit[], run: string | null) {

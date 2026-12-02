@@ -25,6 +25,8 @@ export type Case = {
   review: string;
   shared: boolean;
   created_at: string;
+  has_memory?: boolean;
+  human_resolution?: boolean;
 };
 export type Scenario = {
   id: string;
@@ -43,6 +45,7 @@ export type Detail = Case & {
   }[];
   data: Record<string, unknown>;
   usage: Record<string, unknown>[];
+  comments: {id:string;author:string;visibility:'internal'|'customer';body:string;created_at:string}[];
 };
 export type Gap = {
   id: string;
