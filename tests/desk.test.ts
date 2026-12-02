@@ -266,6 +266,12 @@ test('frontend client submits to Express and replays a blocked ticket over SSE',
       api('/tickets/' + id + '/promotion', { confirmed: false, digest: 'stale' }),
       /Invalid request/,
     );
+    await db().query("UPDATE tickets SET status='escalated' WHERE id=$1", [id]);
+    await api('/tickets/' + id + '/process', {});
+    for (let i = 0; i < 30 && (await ticket(id)).status !== 'blocked'; i++)
+      await new Promise((r) => setTimeout(r, 50));
+    assert.equal((await ticket(id)).status, 'blocked');
+    assert.ok((await traces(id)).some((row) => row.stage === 'retry_requested'));
   } finally {
     globalThis.fetch = request;
     if (previous) process.env.GEMINI_API_KEY = previous;

@@ -91,24 +91,15 @@ export function app() {
   a.post('/api/tickets/:id/process', async (req, res) => {
     const id = uuid.parse(req.params.id),
       t = await ticket(id);
-    if (
+    const retryableEscalation =
       t.status === 'escalated' &&
       !t.data.learningStarted &&
       !t.data.artifact &&
       !t.data.memoryId &&
-      !t.eval_run
-    ) {
-      await event(
-        id,
-        'retry_requested',
-        'human',
-        { reason: 'Operator requested a fresh diagnosis' },
-        { error: null },
-        'queued',
-      );
-    }
+      !t.eval_run;
     if (
       (!['queued', 'blocked'].includes(t.status) &&
+        !retryableEscalation &&
         !(
           t.status === 'failed' &&
           !t.data.learningStarted &&
@@ -118,6 +109,16 @@ export function app() {
       t.eval_run
     )
       throw new Fault(409, 'Ticket cannot be restarted');
+    if (retryableEscalation) {
+      await event(
+        id,
+        'retry_requested',
+        'human',
+        { reason: 'Operator requested a fresh diagnosis' },
+        { error: null },
+        'queued',
+      );
+    }
     void processTicket(id).catch(() => {});
     res.status(202).json({ id });
   });
