@@ -7,7 +7,7 @@ import { MekoError, memoryID, parseSearch, stringField } from '../server/meko';
 import { safeShape } from './fixture';
 import { scopedMeko } from '../server/workflow';
 import { usage } from '../server/store';
-import { openai, type Role } from '../server/llm';
+import { gemini, type Role } from '../server/llm';
 async function smoke() {
   await startDb();
   const m = scopedMeko(null),
@@ -90,18 +90,18 @@ async function smoke() {
     }
     const tested = new Set<string>();
     for (const role of ['SPECIALIST', 'CURATOR', 'EVAL'] as Role[]) {
-      const model = env['OPENAI_' + role + '_MODEL'];
-      if (!model || !env.OPENAI_API_KEY) {
+      const model = env['GEMINI_' + role + '_MODEL'];
+      if (!model || !env.GEMINI_API_KEY) {
         console.log(
-          'SKIP OpenAI ' +
+          'SKIP Gemini ' +
             role +
             ' probe. Missing ' +
-            missing(['OPENAI_API_KEY', 'OPENAI_' + role + '_MODEL']).join(', '),
+            missing(['GEMINI_API_KEY', 'GEMINI_' + role + '_MODEL']).join(', '),
         );
         continue;
       }
       if (tested.has(model)) continue;
-      const response = await openai.ask(
+      const response = await gemini.ask(
         role,
         z.object({ ok: z.boolean() }),
         'Return ok equal to true.',

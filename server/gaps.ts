@@ -4,7 +4,7 @@ import { db, locked } from './db';
 import { Fault, hash } from './config';
 import { indexState, upload } from './knowledge';
 import { MekoError, obj, parseSearch, type MemoryService, type Obj } from './meko';
-import { type Reasoner, openai } from './llm';
+import { type Reasoner, gemini } from './llm';
 import { ticket, usage, event } from './store';
 const agent = 'nt-curator';
 export function entriesWith(value: unknown, field: string): Obj[] {
@@ -52,7 +52,7 @@ async function gap(id: string) {
   if (!row) throw new Fault(404, 'Knowledge gap not found');
   return row;
 }
-export async function draftGap(id: string, m: MemoryService, llm: Reasoner = openai) {
+export async function draftGap(id: string, m: MemoryService, llm: Reasoner = gemini) {
   return locked(id, async () => {
     const g = await gap(id);
     if (!['open', 'draft'].includes(g.state)) throw new Fault(409, 'Document already submitted');

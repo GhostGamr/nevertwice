@@ -59,3 +59,8 @@ Added the requested setup, architecture/API, capability, evaluation, demo and su
 - **Implemented, awaiting live verification** — hosted MCP discovery and writes, existing AMP connectivity, configured OpenAI models, native self-learning, exact promotion and cross-specialist shared KB retrieval. No cloud key, datapack or model ID was supplied.
 - **Unmeasured** — comparative evaluation, hosted indexing improvement and two full hosted demo rehearsals. make eval-plan is safe without credentials. No cloud resource was provisioned and no full evaluation ran.
 - **Specification boundary** — the separate original specification and any stricter event-specific Free budget were absent. The provided continuation requirements and official Meko Free allowances guided implementation.
+
+
+## Gemini provider change
+
+The LLM requirement now uses the Gemini Developer API. The role-specific environment settings, workflow, curator, evaluation and smoke command use Google's SDK and structured JSON schemas. The usage ledger records Gemini's reported input, candidate output and total token counts. Total can include thinking tokens. OpenAI configuration and the OpenAI SDK have been removed. Live Gemini access and free-tier availability remain unverified until a key and account-accessible model IDs are configured.

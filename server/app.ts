@@ -47,10 +47,10 @@ export function app() {
       missing: missing([
         'MEKO_API_KEY',
         'MEKO_DATAPACK_ID',
-        'OPENAI_API_KEY',
-        'OPENAI_SPECIALIST_MODEL',
-        'OPENAI_CURATOR_MODEL',
-        'OPENAI_EVAL_MODEL',
+        'GEMINI_API_KEY',
+        'GEMINI_SPECIALIST_MODEL',
+        'GEMINI_CURATOR_MODEL',
+        'GEMINI_EVAL_MODEL',
       ]),
     });
   });

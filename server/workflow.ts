@@ -12,7 +12,7 @@ import {
   type Hit,
   type Obj,
 } from './meko';
-import { openai, type Reasoner, type Observer } from './llm';
+import { gemini, type Reasoner, type Observer } from './llm';
 import { sqlRead, type ReadName } from './evidence';
 import { ticket, event, traces, usage } from './store';
 export const policy = (score: number | null) =>
@@ -95,7 +95,7 @@ export async function processTicket(
     if (!['queued', 'blocked'].includes(t.status))
       throw new Fault(409, 'Ticket has already entered processing');
     const m = options.service ?? scopedMeko(id, options.pack),
-      llm = options.llm ?? openai;
+      llm = options.llm ?? gemini;
     const prefix = options.prefix ?? 'nt-',
       triage = prefix + 'triage';
     let agent = triage,
@@ -123,8 +123,8 @@ export async function processTicket(
       };
     try {
       await record('triage', { title: t.title }, {}, 'processing');
-      if (!options.llm && (!process.env.OPENAI_API_KEY || !process.env.OPENAI_SPECIALIST_MODEL))
-        throw new Fault(503, 'Configure OPENAI_API_KEY and OPENAI_SPECIALIST_MODEL');
+      if (!options.llm && (!process.env.GEMINI_API_KEY || !process.env.GEMINI_SPECIALIST_MODEL))
+        throw new Fault(503, 'Configure GEMINI_API_KEY and GEMINI_SPECIALIST_MODEL');
       const created = await call('conversation_create', { session_id: id, title: t.title });
       conv = stringField(created, 'id', 'conversation_id');
       const query = t.title + '\n' + t.description;

@@ -6,7 +6,7 @@ import { db, startDb, stopDb } from '../server/db';
 import { Fault, required, safeError } from '../server/config';
 import { Meko, type Obj } from '../server/meko';
 import { runbooks, upload, waitIndexed } from '../server/knowledge';
-import { openai } from '../server/llm';
+import { gemini } from '../server/llm';
 import { createTicket, ticket, usage } from '../server/store';
 import {
   corroborated,
@@ -31,7 +31,7 @@ async function baseline(arm: 'A' | 'B', item: Example, history: Obj[], id: strin
     query = item.subject + '\n' + item.description;
   const observe = (op: string) => (u: Parameters<typeof usage>[4]) =>
     usage(id, agent, 'llm', op, u);
-  const route = await openai.ask(
+  const route = await gemini.ask(
     'SPECIALIST',
     routeSchema,
     routePrompt,
@@ -47,7 +47,7 @@ async function baseline(arm: 'A' | 'B', item: Example, history: Obj[], id: strin
     await usage(id, agent, 'sql', 'sql_read');
   }
   const context = arm === 'B' ? [...runbooks(), ...history] : [];
-  const answer = await openai.ask(
+  const answer = await gemini.ask(
     'SPECIALIST',
     resolutionSchema,
     resolutionPrompt,
@@ -67,10 +67,10 @@ async function run() {
   if (process.argv[2] === 'plan' || !process.argv[2]) return;
   if (process.argv[2] !== 'run') throw new Fault(400, 'Use eval plan or eval run');
   const pack = required('MEKO_EVAL_DATAPACK_ID'),
-    model = required('OPENAI_SPECIALIST_MODEL');
+    model = required('GEMINI_SPECIALIST_MODEL');
   required('MEKO_API_KEY');
-  required('OPENAI_API_KEY');
-  required('OPENAI_EVAL_MODEL');
+  required('GEMINI_API_KEY');
+  required('GEMINI_EVAL_MODEL');
   if (pack === required('MEKO_DATAPACK_ID'))
     throw new Fault(400, 'Use an isolated existing evaluation datapack');
   if (!process.stdin.isTTY) throw new Fault(400, 'Interactive budget confirmation required');
@@ -97,7 +97,7 @@ async function run() {
     let confirm: string;
     try {
       confirm = await rl.question(
-        'Review remaining lifetime quota in Meko Settings > Usage and your project budget. Type RUN 84 to authorize these maximums and OpenAI calls: ',
+        'Review remaining lifetime quota in Meko Settings > Usage and your project budget. Type RUN 84 to authorize these maximums and Gemini calls: ',
       );
     } finally {
       rl.close();
@@ -141,7 +141,7 @@ async function run() {
           calls.every((r) => r[field] != null)
             ? calls.reduce((s, r) => s + Number(r[field]), 0)
             : null;
-        const judge = await openai.ask(
+        const judge = await gemini.ask(
           'EVAL',
           z.object({ correct: z.boolean(), reason: z.string() }),
           'Grade the proposed resolution against the hidden reference. Require correct cause and safe fix for known issues. Require escalation without an invented diagnosis on novel issues. Ignore style.',
@@ -178,7 +178,7 @@ async function run() {
     writeFileSync(
       file + '.json',
       JSON.stringify(
-        { runId, model, judgeModel: required('OPENAI_EVAL_MODEL'), summary, results },
+        { runId, model, judgeModel: required('GEMINI_EVAL_MODEL'), summary, results },
         null,
         2,
       ),

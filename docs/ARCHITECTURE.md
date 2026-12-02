@@ -1,6 +1,6 @@
 # Architecture
 
-The browser sends ticket and review commands to a loopback Express backend. The backend connects to a dedicated PostgreSQL database and the hosted Meko MCP and REST endpoints. The OpenAI Responses adapter selects its model by role, validates structured output with Zod and records actual provider usage before processing the answer.
+The browser sends ticket and review commands to a loopback Express backend. The backend connects to a dedicated PostgreSQL database and the hosted Meko MCP and REST endpoints. The Gemini API adapter selects its model by role, validates structured output with Zod and records actual provider usage before processing the answer.
 
 ## Processing a ticket
 
@@ -20,7 +20,7 @@ Ticket state, detail and SSE history are durable in PostgreSQL. SSE uses increas
 | --- | --- |
 | UI and data access | web/main.tsx, web/api.ts, web/proof.tsx |
 | HTTP routes and environment | server/app.ts, server/api.ts, server/config.ts |
-| OpenAI and Meko adapters | server/llm.ts, server/meko.ts |
+| Gemini and Meko adapters | server/llm.ts, server/meko.ts |
 | Triage, specialist decisions, traces and SQL | server/workflow.ts, server/store.ts, server/evidence.ts |
 | Review, curator and KB upload | server/review.ts, server/gaps.ts, server/knowledge.ts |
 | Database bootstrap and seed | server/db.ts, db/migrations/, db/seed.sql, server/catalog.ts |

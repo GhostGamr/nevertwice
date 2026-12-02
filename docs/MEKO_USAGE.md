@@ -31,7 +31,7 @@ All desk agents use the same application datapack. Triage owns the conversation,
 - A deployment lacking memory deletion retains the remote memory and records local exclusion. Missing token tracking retains measured counts in the PostgreSQL ledger. A missing mandatory writing capability or an unexpected response surfaces as a failed or blocked operation.
 - The Free limits in the planner are lifetime account allowances. Deleting data does not restore them. The dashboard counts locally observed calls. Other clients and account activity may consume the same budget.
 - Cloud AMP requires an existing reachable writer DSN. With no AMP DSN the sidebar identifies development PostgreSQL. Setup never provisions a cloud database, datapack or network endpoint.
-- Live smoke requests one canary add and up to five context searches, plus an update, readback and deletion check. It also probes each distinct configured OpenAI model once. Use the portal for actual account-wide usage.
+- Live smoke requests one canary add and up to five context searches, plus an update, readback and deletion check. It also probes each distinct configured Gemini model once. Use the portal for actual account-wide usage.
 
 ## Evidence collected without credentials
 

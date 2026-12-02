@@ -215,8 +215,8 @@ test('frontend client submits to Express and replays a blocked ticket over SSE',
   await new Promise<void>((resolve) => server.once('listening', resolve));
   const root = 'http://127.0.0.1:' + (server.address() as net.AddressInfo).port;
   const request = globalThis.fetch,
-    previous = process.env.OPENAI_API_KEY;
-  delete process.env.OPENAI_API_KEY;
+    previous = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
   globalThis.fetch = (path, init) => request(new URL(String(path), root), init);
   try {
     const { id } = await api<{ id: string }>('/tickets', {
@@ -247,7 +247,7 @@ test('frontend client submits to Express and replays a blocked ticket over SSE',
     );
   } finally {
     globalThis.fetch = request;
-    if (previous) process.env.OPENAI_API_KEY = previous;
+    if (previous) process.env.GEMINI_API_KEY = previous;
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

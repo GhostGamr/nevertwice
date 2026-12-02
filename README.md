@@ -25,10 +25,10 @@ Open **http://127.0.0.1:5173**. Vite proxies requests to the API on port 4310. S
 
 | Variable | Use |
 | --- | --- |
-| OPENAI_API_KEY | Backend OpenAI project key with access to Responses |
-| OPENAI_SPECIALIST_MODEL | Account-accessible structured-output model for triage, specialists and all evaluation solvers |
-| OPENAI_CURATOR_MODEL | Model for evidence-based runbook drafts |
-| OPENAI_EVAL_MODEL | Model for evaluation judging |
+| GEMINI_API_KEY | Google AI Studio Gemini API key |
+| GEMINI_SPECIALIST_MODEL | Account-accessible structured-output model for triage, specialists and all evaluation solvers |
+| GEMINI_CURATOR_MODEL | Model for evidence-based runbook drafts |
+| GEMINI_EVAL_MODEL | Model for evaluation judging |
 | MEKO_API_KEY | Meko portal key from Settings → API Keys |
 | MEKO_DATAPACK_ID | Existing application datapack accessible to the key |
 | MEKO_EVAL_DATAPACK_ID | Separate empty existing datapack for an approved evaluation |
@@ -36,7 +36,7 @@ Open **http://127.0.0.1:5173**. Vite proxies requests to the API on port 4310. S
 | DATABASE_URL | Optional dedicated development PostgreSQL database |
 | PORT | Local backend port, default 4310 |
 
-Create OpenAI credentials in the API platform and choose model IDs your project can access. The smoke command sends one minimal structured response request per distinct configured model and records returned usage. [OpenAI API keys](https://platform.openai.com/api-keys) · [Structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs/)
+Create a Gemini API key in Google AI Studio and choose model IDs available to your project that support structured output. Check each selected model’s free-tier availability and your project’s billing status and rate limits. One key can serve all three roles, and the same model can be configured for each role. The smoke command sends one minimal structured response request per distinct configured model and records reported usage. [Get an API key](https://ai.google.dev/gemini-api/docs/api-key) · [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) · [Structured outputs](https://ai.google.dev/gemini-api/docs/structured-output)
 
 For Meko, use an existing datapack and a key belonging to a member with write access. Promotion, KB uploads and native self-learning require the owner or a maintainer. With credentials configured, `make smoke` adds one unique canary, searches for it up to five times, updates it, reads it back, deletes it and checks that the ID is gone. Deletion does not refund lifetime Free usage. Review the five Markdown files under `knowledge/` and run `make ingest` to upload and index them when ready. Klarna starts without a runbook. [Meko setup and usage](docs/MEKO_USAGE.md)
 
