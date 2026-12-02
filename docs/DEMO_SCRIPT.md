@@ -14,3 +14,5 @@ Before presenting, configure and smoke-test the providers, verify owner/maintain
 Repeat the demonstration using new ticket IDs. A learned datapack should retrieve the previous solution on subsequent runs. To repeat an identical cold-start demonstration, use a separate already-authorized clean datapack and isolated local database. Do not delete shared memory to stage a cold start. The hosted demo has not been rehearsed twice in this credential-free environment.
 
 The specialist prompt asks for a scalar value copied from current SQL evidence so the server can verify the response before marking the ticket resolved. If evidence is incomplete or conflicting, the model still escalates for human review; do not present an escalation as an autonomous resolution.
+
+For an older demo ticket that was escalated before this prompt update, open its details and select “Ask the model to try again.” This starts a fresh diagnosis only if the ticket has not started durable learning. The retry uses Gemini and the connected Meko datapack.

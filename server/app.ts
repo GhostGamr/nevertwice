@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { db } from './db';
 import { dbMode, Fault, hash, missing, safeError } from './config';
-import { addTicketComment, createTicket, ticket, traces } from './store';
+import { addTicketComment, createTicket, event, ticket, traces } from './store';
 import { processTicket, scopedMeko } from './workflow';
 import { preview, promote, review, reviewInput } from './review';
 import { approveGap, draftGap, inspectLearning, verifyGap } from './gaps';
@@ -91,6 +91,22 @@ export function app() {
   a.post('/api/tickets/:id/process', async (req, res) => {
     const id = uuid.parse(req.params.id),
       t = await ticket(id);
+    if (
+      t.status === 'escalated' &&
+      !t.data.learningStarted &&
+      !t.data.artifact &&
+      !t.data.memoryId &&
+      !t.eval_run
+    ) {
+      await event(
+        id,
+        'retry_requested',
+        'human',
+        { reason: 'Operator requested a fresh diagnosis' },
+        { error: null },
+        'queued',
+      );
+    }
     if (
       (!['queued', 'blocked'].includes(t.status) &&
         !(

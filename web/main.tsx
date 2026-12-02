@@ -245,11 +245,11 @@ function TicketDetails({
           ['blocked', 'failed', 'needs_reconciliation'].includes(item.status) ? (
             <p role="alert">{String(item.data.error)}</p>
           ) : null}
-          {['blocked', 'failed'].includes(item.status) && (
+          {['blocked', 'failed', 'escalated'].includes(item.status) && (
             <button
               onClick={() => api('/tickets/' + id + '/process', {}).catch((e) => error(message(e)))}
             >
-              Retry processing
+              {item.status === 'escalated' ? 'Ask the model to try again' : 'Retry processing'}
             </button>
           )}
           {item.data.answer && typeof item.data.answer === 'object' ? (
