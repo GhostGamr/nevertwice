@@ -87,8 +87,8 @@ export function Proof() {
                   <XAxis dataKey="arm" />
                   <YAxis />
                   <Tooltip />
-                  <Bar dataKey="input" stackId="tokens" fill="#567d67" name="Input tokens" />
-                  <Bar dataKey="output" stackId="tokens" fill="#a7c891" name="Output tokens" />
+                  <Bar isAnimationActive={false} dataKey="input" stackId="tokens" fill="var(--accent)" name="Input tokens" />
+                  <Bar isAnimationActive={false} dataKey="output" stackId="tokens" fill="var(--chart-secondary)" name="Output tokens" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -134,8 +134,8 @@ export function Proof() {
                 <XAxis dataKey="agent" />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="resolved" fill="#638d70" />
-                <Bar dataKey="shared" fill="#b6d69d" />
+                <Bar isAnimationActive={false} dataKey="resolved" fill="var(--accent)" />
+                <Bar isAnimationActive={false} dataKey="shared" fill="var(--chart-secondary)" />
               </BarChart>
             </ResponsiveContainer>
           </div>

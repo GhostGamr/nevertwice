@@ -1,27 +1,34 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  Activity,
   ArrowRight,
   BookOpen,
+  ListFilter,
+  Building2,
   ChartColumn,
-  CheckCheck,
   ChevronRight,
-  Inbox,
+  Columns3,
+  Database,
+  FlaskConical,
   Layers,
-  Menu,
   Moon,
+  PanelLeft,
   Plus,
-  Radio,
   Search,
   ShieldCheck,
+  SquareCheck,
   Sun,
   X,
 } from 'lucide-react';
+import { OrganizationEditor, OrganizationFields, readOrganization } from './organization';
+import { ContextLibrary, ContextSummary, TicketContext } from './context';
+import { TicketBoard, ViewSwitch, laneFor, lanes, type LaneId, type ViewMode } from './board';
 import { api, type Case, type Detail, type Gap, type Scenario } from './api';
+import { pointerMotion, useDismissPanel } from './motion';
 import './style.css';
 const pages = [
-  { name: 'Support inbox', icon: Inbox },
+  { name: 'Support inbox', icon: Layers },
+  { name: 'Meko context', icon: Database },
   { name: 'Human review', icon: ShieldCheck },
   { name: 'Knowledge gaps', icon: BookOpen },
   { name: 'Proof dashboard', icon: ChartColumn },
@@ -56,14 +63,23 @@ function Dialog({
 }) {
   const ref = React.useRef<HTMLDialogElement>(null);
   const error = React.useContext(ActionError);
-  useEffect(() => {
-    ref.current?.showModal();
+  const dismiss = useDismissPanel(ref, close);
+  React.useLayoutEffect(() => {
+    const dialog = ref.current!;
+    const trigger = document.activeElement;
+    dialog.toggleAttribute('data-animate-entry', pointerMotion());
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected)
+        trigger.focus({ preventScroll: true });
+    };
   }, []);
   return (
-    <dialog ref={ref} onCancel={close}>
+    <dialog ref={ref} onCancel={close} aria-label={title}>
       <div className="sectiontitle">
         <h2>{title}</h2>
-        <button className="icon" aria-label="Close" onClick={close}>
+        <button className="icon" aria-label="Close" onClick={dismiss}>
           <X />
         </button>
       </div>
@@ -164,10 +180,22 @@ function TraceDetail({ stage, detail }: { stage: string; detail: Record<string, 
 }
 function TicketDetails({
   id,
+  tickets,
+  initialTab,
+  openContext,
+  review,
+  followUp,
+  merchantName,
   close,
   refresh,
 }: {
   id: string;
+  tickets: Case[];
+  initialTab: 'Details' | 'Meko context';
+  openContext: (id: string) => void;
+  review: () => void;
+  followUp: (ticket: Case) => void;
+  merchantName?: string;
   close: () => void;
   refresh: () => void;
 }) {
@@ -231,109 +259,232 @@ function TicketDetails({
       feed.close();
     };
   }, [id]);
+  const [tab, setTab] = useState<'Details' | 'Meko context' | 'History'>(initialTab);
+  const panel = React.useRef<HTMLDialogElement>(null);
+  const dismiss = useDismissPanel(panel, close);
+  React.useLayoutEffect(() => {
+    const dialog = panel.current!;
+    const trigger = document.activeElement;
+    const small = window.matchMedia('(max-width: 980px)');
+    dialog.toggleAttribute('data-animate-entry', pointerMotion());
+    const present = () => {
+      dialog.close();
+      if (small.matches) dialog.showModal();
+      else dialog.show();
+    };
+    present();
+    small.addEventListener('change', present);
+    return () => {
+      small.removeEventListener('change', present);
+      dialog.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected)
+        trigger.focus({ preventScroll: true });
+    };
+  }, []);
   return (
-    <Dialog title="Ticket details" close={close}>
-      {err && <p role="alert">{err}</p>}
-      {!item ? (
-        <p>Loading ticket…</p>
-      ) : (
-        <>
-          <div className="meta">
-            {item.customer_id} / {id.slice(0, 8)}
-          </div>
-          <h2>{item.title}</h2>
-          <p>{item.description}</p>
-          <div className="tags">
-            <Badge s={item.status} />
-            {item.agent}
-            <b>{item.policy}</b>
-          </div>
-          {item.data.error &&
-          ['blocked', 'failed', 'needs_reconciliation'].includes(item.status) ? (
-            <p role="alert">{String(item.data.error)}</p>
-          ) : null}
-          {['blocked', 'failed', 'escalated'].includes(item.status) && (
-            <button
-              onClick={() => api('/tickets/' + id + '/process', {}).catch((e) => error(message(e)))}
-            >
-              {item.status === 'escalated' ? 'Ask the model to try again' : 'Retry processing'}
+    <dialog
+      className="inspector"
+      aria-label="Ticket details"
+      ref={panel}
+      onCancel={close}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !panel.current?.matches(':modal')) close();
+      }}
+    >
+      <div className="inspector-bar">
+        <div className="switcher" role="group" aria-label="Ticket information">
+          {(['Details', 'Meko context', 'History'] as const).map((label) => (
+            <button key={label} aria-pressed={tab === label} onClick={() => setTab(label)}>
+              {label}
             </button>
-          )}
-          {item.data.answer && typeof item.data.answer === 'object' ? (
-            <Resolution answer={item.data.answer as Record<string, unknown>} />
-          ) : null}
-          <article className="conversation">
-            <div className="sectiontitle">
-              <h3>Conversation and notes</h3>
-              <span className="meta">{item.comments.length} entries</span>
+          ))}
+        </div>
+        <button className="icon" onClick={dismiss} aria-label="Close ticket details">
+          <X size={16} />
+        </button>
+      </div>
+      <div className="inspector-scroll">
+        {err && <p role="alert">{err}</p>}
+        {!item ? (
+          <p>Loading ticket…</p>
+        ) : (
+          <>
+            <div className="ticket-key">
+              <SquareCheck size={14} /> NT-{id.slice(0, 8)}
             </div>
-            {item.comments.length === 0 ? (
-              <p>No replies or notes yet.</p>
-            ) : (
-              <div className="commentlist">
-                {item.comments.map((entry) => (
-                  <div className={'comment ' + entry.visibility} key={entry.id}>
-                    <div className="sectiontitle">
-                      <strong>{entry.visibility === 'customer' ? 'Customer reply' : 'Internal note'}</strong>
-                      <span className="meta">{new Date(entry.created_at).toLocaleString()}</span>
-                    </div>
-                    <p>{entry.body}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-            <label>
-              Add
-              <select value={visibility} onChange={(e) => setVisibility(e.target.value as 'internal' | 'customer')}>
-                <option value="internal">Internal note</option>
-                <option value="customer">Customer reply</option>
-              </select>
-            </label>
-            <label>
-              Message
-              <textarea value={comment} maxLength={4000} onChange={(e) => setComment(e.target.value)} placeholder="Write a note or customer response…" />
-            </label>
-            <div className="tags">
-              <button type="button" className="quiet" disabled={savingComment || !comment.trim()} onClick={() => void postComment(visibility)}>
-                {visibility === 'internal' ? 'Add internal note' : 'Send reply'}
-              </button>
-              {item.status === 'escalated' && (
-                <button type="button" disabled={savingComment || !comment.trim()} onClick={() => void postComment('customer', true)}>
-                  Send reply &amp; resolve ticket
-                </button>
-              )}
-            </div>
-          </article>
-          <div className="sectiontitle">
-            <h3>Decision trace</h3>
-            <span className="meta">{live}</span>
-          </div>
-          <div className="timeline">
-            {item.events.map((e) => (
-              <details key={e.id}>
-                <summary>
-                  <strong>{pretty(e.stage)}</strong>
+            <h2 className="issue-title">{item.title}</h2>
+            {tab === 'Details' ? (
+              <>
+                <dl className="properties">
+                  <dt>Status</dt>
+                  <dd>
+                    <Badge s={item.status} />
+                  </dd>
+                  <dt>Merchant</dt>
+                  <dd>{merchantName ?? item.customer_id}</dd>
+                  <dt>Specialist</dt>
+                  <dd>{item.agent ?? 'Awaiting triage'}</dd>
+                  {item.policy && (
+                    <>
+                      <dt>Policy</dt>
+                      <dd>{pretty(item.policy)}</dd>
+                    </>
+                  )}
+                </dl>
+                <button className="context-summary" onClick={() => setTab('Meko context')}>
+                  <Database size={15} />
+                  <strong>Meko context</strong>
                   <span>
-                    {e.agent} · {new Date(e.at).toLocaleTimeString()}
+                    {item.shared
+                      ? 'Shared with team'
+                      : item.review === 'rejected'
+                        ? 'Excluded'
+                        : item.data.memoryId
+                          ? 'Private memory saved'
+                          : 'View search and usage'}
                   </span>
-                </summary>
-                <TraceDetail stage={e.stage} detail={e.detail} />
-              </details>
-            ))}
-          </div>
-          {typeof item.data.memoryText === 'string' && (
-            <details>
-              <summary>Stored memory contents</summary>
-              <Json value={item.data.memoryText} />
-            </details>
-          )}
-          <details>
-            <summary>Token usage and tool calls ({item.usage.length})</summary>
-            <Json value={item.usage} />
-          </details>
-        </>
-      )}
-    </Dialog>
+                  <ArrowRight size={14} />
+                </button>
+                <OrganizationEditor
+                  ticket={item}
+                  refresh={() => {
+                    void api<Detail>('/tickets/' + id)
+                      .then((detail) => {
+                        set(normalizeDetail(detail));
+                        refresh();
+                      })
+                      .catch((e) => error(message(e)));
+                  }}
+                />
+                <h3>Description</h3>
+                <p>{item.description}</p>
+                {item.data.error &&
+                ['blocked', 'failed', 'needs_reconciliation'].includes(item.status) ? (
+                  <p role="alert">{String(item.data.error)}</p>
+                ) : null}
+                {item.can_process && (
+                  <button
+                    onClick={() =>
+                      api('/tickets/' + id + '/process', {}).catch((e) => error(message(e)))
+                    }
+                  >
+                    {item.status === 'escalated'
+                      ? 'Ask the model to try again'
+                      : ['queued', 'in_progress'].includes(item.status)
+                        ? 'Run specialist'
+                        : 'Retry processing'}
+                  </button>
+                )}
+                {item.data.answer && typeof item.data.answer === 'object' ? (
+                  <Resolution answer={item.data.answer as Record<string, unknown>} />
+                ) : null}
+                <article className="conversation">
+                  <div className="sectiontitle">
+                    <h3>Conversation and notes</h3>
+                    <span className="meta">{item.comments.length} entries</span>
+                  </div>
+                  {item.comments.length === 0 ? (
+                    <p>No replies or notes yet.</p>
+                  ) : (
+                    <div className="commentlist">
+                      {item.comments.map((entry) => (
+                        <div className={'comment ' + entry.visibility} key={entry.id}>
+                          <div className="sectiontitle">
+                            <strong>
+                              {entry.visibility === 'customer' ? 'Customer reply' : 'Internal note'}
+                            </strong>
+                            <span className="meta">
+                              {new Date(entry.created_at).toLocaleString()}
+                            </span>
+                          </div>
+                          <p>{entry.body}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <label>
+                    Add
+                    <select
+                      value={visibility}
+                      onChange={(e) => setVisibility(e.target.value as 'internal' | 'customer')}
+                    >
+                      <option value="internal">Internal note</option>
+                      <option value="customer">Customer reply</option>
+                    </select>
+                  </label>
+                  <label>
+                    Message
+                    <textarea
+                      value={comment}
+                      maxLength={4000}
+                      onChange={(e) => setComment(e.target.value)}
+                      placeholder="Write a note or customer response…"
+                    />
+                  </label>
+                  <div className="tags">
+                    <button
+                      type="button"
+                      className="quiet"
+                      disabled={savingComment || !comment.trim()}
+                      onClick={() => void postComment(visibility)}
+                    >
+                      {visibility === 'internal' ? 'Add internal note' : 'Send reply'}
+                    </button>
+                    {item.status === 'escalated' && (
+                      <button
+                        type="button"
+                        disabled={savingComment || !comment.trim()}
+                        onClick={() => void postComment('customer', true)}
+                      >
+                        Send reply &amp; resolve ticket
+                      </button>
+                    )}
+                  </div>
+                </article>
+              </>
+            ) : tab === 'Meko context' ? (
+              <TicketContext
+                ticket={item}
+                tickets={tickets}
+                open={openContext}
+                review={review}
+                followUp={() => followUp(item)}
+              />
+            ) : (
+              <>
+                <div className="sectiontitle">
+                  <h3>Decision trace</h3>
+                  <span className="meta">{live}</span>
+                </div>
+                <div className="timeline">
+                  {item.events.map((e) => (
+                    <details key={e.id}>
+                      <summary>
+                        <strong>{pretty(e.stage)}</strong>
+                        <span>
+                          {e.agent} · {new Date(e.at).toLocaleTimeString()}
+                        </span>
+                      </summary>
+                      <TraceDetail stage={e.stage} detail={e.detail} />
+                    </details>
+                  ))}
+                </div>
+                {typeof item.data.memoryText === 'string' && (
+                  <details>
+                    <summary>Stored memory contents</summary>
+                    <Json value={item.data.memoryText} />
+                  </details>
+                )}
+                <details>
+                  <summary>Token usage and tool calls ({item.usage.length})</summary>
+                  <Json value={item.usage} />
+                </details>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </dialog>
   );
 }
 function HumanReview({
@@ -618,20 +769,50 @@ function App() {
     [busy, setBusy] = useState(false),
     [err, error] = useState(''),
     [filter, search] = useState('');
-  const [id, open] = useState<string | null>(null),
+  const [initialTab, setInitialTab] = useState<'Details' | 'Meko context'>('Details');
+  const [related, setRelated] = useState<Case | null>(null);
+  const [reviewId, setReviewId] = useState<string | null>(null);
+  const [id, setId] = useState<string | null>(null),
     [compose, composeTicket] = useState(false),
     [library, showLibrary] = useState(false);
+  const [simulation, setSimulation] = useState<Scenario | null>(null);
+  const open = (next: string | null) => {
+    setInitialTab('Details');
+    setId(next);
+  };
+  const openContext = (next: string) => {
+    setInitialTab('Meko context');
+    setId(next);
+  };
+  const latestRequest = React.useRef(0);
   const refresh = async () => {
+    const sequence = ++latestRequest.current;
     const [i, s, g, h] = await Promise.all([
       api<Case[]>('/tickets'),
       api<Scenario[]>('/scenarios'),
       api<Gap[]>('/gaps'),
       api<{ database: string; missing: string[] }>('/health'),
     ]);
+    if (sequence !== latestRequest.current) return;
     setItems(i);
     setCatalog(s);
     setGaps(g);
     setHealth(h);
+  };
+  const moveOnBoard = async (ticket: Case, lane: LaneId) => {
+    const status = {
+      queued: 'queued',
+      processing: 'in_progress',
+      attention: 'escalated',
+      resolved: 'resolved',
+    }[lane];
+    try {
+      await api('/tickets/' + ticket.id + '/status', { expected: ticket.status, status });
+    } catch (error) {
+      await refresh().catch(() => {});
+      throw error;
+    }
+    await refresh();
   };
   const reload = () => refresh().catch((e) => error(message(e)));
   useEffect(() => {
@@ -658,177 +839,333 @@ function App() {
       setBusy(false);
     }
   };
-  const submit = async (title: string, description: string, customer: string) => {
-    const created = await api<{ id: string }>('/tickets', { title, description, customer });
+  const submit = async (
+    title: string,
+    description: string,
+    customer: string,
+    organization: ReturnType<typeof readOrganization>,
+  ) => {
+    const created = await api<{ id: string }>('/tickets', {
+      title,
+      description,
+      customer,
+      ...organization,
+    });
     composeTicket(false);
     showLibrary(false);
+    setSimulation(null);
+    navigate('Support inbox');
+    reset();
     open(created.id);
   };
-  const shown = items.filter((t) =>
-    (t.title + ' ' + t.customer_id + ' ' + t.status).toLowerCase().includes(filter.toLowerCase()),
+  const [view, setView] = useState<ViewMode>(() =>
+    localStorage.getItem('nt-board-view') === 'list' ? 'list' : 'kanban',
+  );
+  const [lane, setLane] = useState<LaneId | null>(null);
+  const [merchant, setMerchant] = useState<string | null>(null);
+  const [label, setLabel] = useState<string | null>(null);
+  const searchBox = React.useRef<HTMLInputElement>(null);
+  const inbox = page === 'Support inbox';
+  const navigate = (next: Page) => {
+    setReviewId(null);
+    setPage(next);
+    setNav(false);
+    open(null);
+    error('');
+  };
+  const reset = () => {
+    search('');
+    setLane(null);
+    setMerchant(null);
+    setLabel(null);
+  };
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === 'k' &&
+        !document.querySelector('dialog[open]')
+      ) {
+        event.preventDefault();
+        setPage('Support inbox');
+        setNav(false);
+        requestAnimationFrame(() => searchBox.current?.focus());
+      }
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, []);
+  useEffect(() => {
+    document.title = page + ' · NeverTwice';
+  }, [page]);
+  const needle = filter.trim().toLowerCase();
+  const shown = items.filter((ticket) => {
+    const merchantName = catalog.find((entry) => entry.id === ticket.customer_id)?.merchant;
+    return (
+      (!lane || lane === laneFor(ticket.status)) &&
+      (!merchant || merchant === ticket.customer_id) &&
+      (!label || ticket.labels.includes(label)) &&
+      [
+        ticket.title,
+        ticket.customer_id,
+        merchantName,
+        ticket.status,
+        pretty(ticket.status),
+        ticket.agent,
+        ...ticket.labels,
+        'NT-' + ticket.id,
+      ].some((field) => field?.toLowerCase().includes(needle))
+    );
+  });
+  const navContents = (
+    <>
+      <div className="workspace-id">
+        <span className="project-icon">
+          <Building2 size={21} />
+        </span>
+        <div>
+          <strong>Acme Pay</strong>
+          <small>Support workspace</small>
+        </div>
+      </div>
+      <div className="sidebar-scroll">
+        <div className="sidebar-label">Workspace</div>
+        <nav aria-label="Pages">
+          {pages.map((entry) => (
+            <button
+              key={entry.name}
+              aria-current={entry.name === page ? 'page' : undefined}
+              onClick={() => {
+                navigate(entry.name);
+                if (entry.name === 'Support inbox') reset();
+              }}
+            >
+              <entry.icon size={17} />
+              {entry.name}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-label">Labels</div>
+        <div className="queue-links">
+          {[...new Set(items.flatMap((ticket) => ticket.labels))]
+            .sort((a, b) => a.localeCompare(b))
+            .map((entry) => (
+              <button
+                key={entry}
+                aria-pressed={inbox && label === entry}
+                onClick={() => {
+                  navigate('Support inbox');
+                  setLabel(label === entry ? null : entry);
+                  setLane(null);
+                  setMerchant(null);
+                  search('');
+                }}
+              >
+                <span className="label-dot" aria-hidden="true" />
+                {entry}
+                <span>{items.filter((ticket) => ticket.labels.includes(entry)).length}</span>
+              </button>
+            ))}
+          {!items.some((ticket) => ticket.labels.length) && (
+            <p className="sidebar-empty">Add labels to tickets to filter them here.</p>
+          )}
+        </div>
+      </div>
+      <div className="asidefoot">
+        <Database size={15} />
+        <span>{health?.database ?? (err ? 'Database unavailable' : 'Connecting…')}</span>
+      </div>
+    </>
   );
   return (
     <ActionError.Provider value={err}>
-      <div className="shell">
-        <aside className={nav ? 'visible' : ''}>
+      <div className={'shell' + (id ? ' inspecting' : '')}>
+        <header className="global-bar">
+          <button className="icon mobile" aria-label="Open navigation" onClick={() => setNav(true)}>
+            <PanelLeft size={18} />
+          </button>
           <div className="brand">
             <span className="brandicon">
-              <Layers />
+              <Columns3 size={18} />
             </span>
-            NeverTwice
+            <span>NeverTwice</span>
           </div>
-          <div className="workspace">
-            <span className="avatar">A</span>
-            <div>
-              <strong>Acme Pay</strong>
-              <small>Support workspace</small>
-            </div>
-          </div>
-          <nav>
-            {pages.map((p) => (
-              <button
-                key={p.name}
-                className={p.name === page ? 'active' : ''}
-                onClick={() => {
-                  setPage(p.name);
-                  setNav(false);
-                  error('');
-                }}
-              >
-                <p.icon size={18} />
-                {p.name}
-              </button>
-            ))}
-          </nav>
-          <div className="asidefoot">
-            <Activity size={15} />
-            {health?.database || 'Connecting to database'}
-          </div>
+          <label className="search">
+            <Search size={16} />
+            <input
+              ref={searchBox}
+              aria-label="Search tickets"
+              placeholder="Search tickets"
+              value={filter}
+              onChange={(event) => {
+                setPage('Support inbox');
+                open(null);
+                search(event.target.value);
+              }}
+            />
+            <kbd>{navigator.platform.includes('Mac') ? '⌘ K' : 'Ctrl K'}</kbd>
+          </label>
+          <button
+            className="primary-create"
+            onClick={() => {
+              setRelated(null);
+              composeTicket(true);
+            }}
+            disabled={!catalog.length}
+          >
+            <Plus size={16} />
+            New ticket
+          </button>
+          <button
+            className="icon theme"
+            aria-label="Toggle theme"
+            title="Toggle theme"
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
+            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+        </header>
+        <aside className="sidebar" aria-label="Workspace navigation">
+          {navContents}
         </aside>
-        <main>
-          <header>
-            <button
-              className="icon mobile"
-              aria-label="Toggle navigation"
-              onClick={() => setNav(!nav)}
-            >
-              <Menu />
-            </button>
-            <span>Workspace</span>
-            <ChevronRight size={14} />
-            <b>{page}</b>
-            <button
-              className="icon theme"
-              aria-label="Toggle theme"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            >
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-          </header>
-          <section>
-            <div className="sectiontitle pagehead">
-              <div>
-                <div className="eyebrow">
-                  <Radio size={13} /> ACME PAY OPERATIONS
-                </div>
-                <h1>{page}</h1>
-              </div>
-              {page === 'Support inbox' && (
-                <button onClick={() => composeTicket(true)}>
-                  <Plus size={16} />
-                  New ticket
-                </button>
-              )}
+        {nav && (
+          <Dialog title="Navigation" close={() => setNav(false)}>
+            <div className="mobile-nav">{navContents}</div>
+          </Dialog>
+        )}
+        <main className="workspace-frame">
+          <div className="project-bar">
+            <Building2 size={14} />
+            <span>Acme Pay</span>
+            <ChevronRight size={13} />
+            <span>Support workspace</span>
+          </div>
+          <div className="view-bar">
+            <div className="view-title">
+              <h1>{page}</h1>
             </div>
+            {inbox && (
+              <button
+                className="quiet"
+                onClick={() => showLibrary(true)}
+                disabled={!catalog.length}
+              >
+                <FlaskConical size={15} />
+                Simulate ticket
+              </button>
+            )}
+          </div>
+          {inbox && (
+            <>
+              <ViewSwitch
+                view={view}
+                change={(value) => {
+                  setView(value);
+                  localStorage.setItem('nt-board-view', value);
+                }}
+              />
+              <div className="board-toolbar">
+                <ListFilter size={16} aria-hidden="true" />
+                <select
+                  aria-label="Filter by merchant"
+                  value={merchant ?? ''}
+                  onChange={(event) => setMerchant(event.target.value || null)}
+                >
+                  <option value="">All merchants</option>
+                  {catalog.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.merchant}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter by status"
+                  value={lane ?? ''}
+                  onChange={(event) =>
+                    setLane(event.target.value ? (event.target.value as LaneId) : null)
+                  }
+                >
+                  <option value="">All statuses</option>
+                  {lanes.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.title}
+                    </option>
+                  ))}
+                </select>
+                {(lane || merchant || label || filter) && (
+                  <button className="link" onClick={reset}>
+                    Clear filters
+                  </button>
+                )}
+                {label && (
+                  <button className="filter-label" onClick={() => setLabel(null)}>
+                    Label: {label} <X size={13} />
+                  </button>
+                )}
+                {health && (
+                  <span className="result-count" role="status">
+                    {shown.length} {shown.length === 1 ? 'ticket' : 'tickets'}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+          <div className={'page-body' + (inbox ? ' board-body' : '')}>
             {err && (
               <div className="alert" role="alert">
-                {err}
+                {err}{' '}
                 <button className="quiet" onClick={() => run(async () => {})}>
                   Refresh
                 </button>
               </div>
             )}
+            {health?.missing.length ? (
+              <details className="config">
+                <summary>External services need configuration</summary>
+                <p>
+                  Set {health.missing.join(', ')} in the backend environment and restart the API.
+                </p>
+              </details>
+            ) : null}
             {loading ? (
-              <p>Loading workspace…</p>
+              <p role="status">Loading workspace…</p>
             ) : (
               <>
-                {health?.missing.length ? (
-                  <details className="config">
-                    <summary>External services need configuration</summary>
-                    <p>
-                      Set {health.missing.join(', ')} in the backend environment and restart the
-                      API.
-                    </p>
-                  </details>
-                ) : null}
-                {page === 'Support inbox' && (
+                {inbox && health && (
                   <>
-                    <div className="stats">
-                      {[
-                        [Inbox, 'Total tickets', items.length],
-                        [
-                          Activity,
-                          'Processing',
-                          items.filter((t) => t.status === 'processing').length,
-                        ],
-                        [
-                          CheckCheck,
-                          'Resolved',
-                          items.filter((t) => t.status === 'resolved').length,
-                        ],
-                      ].map(([Icon, label, count]) => {
-                        const I = Icon as typeof Inbox;
-                        return (
-                          <div className="stat" key={String(label)}>
-                            <I size={18} />
-                            <span>{String(label)}</span>
-                            <strong>{String(count)}</strong>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <div className="panel">
-                      <div className="sectiontitle">
-                        <h2>Ticket queue</h2>
-                        <button className="quiet" onClick={() => showLibrary(true)}>
-                          Simulate ticket <ArrowRight size={15} />
-                        </button>
-                      </div>
-                      <label className="search">
-                        <Search size={16} />
-                        <input
-                          placeholder="Search tickets, merchants or status"
-                          aria-label="Search tickets"
-                          value={filter}
-                          onChange={(e) => search(e.target.value)}
-                        />
-                      </label>
-                      {shown.length === 0 ? (
-                        <Empty title={filter ? 'No matching tickets' : 'Your inbox is clear'}>
-                          {filter
-                            ? 'Try a different search.'
-                            : 'Submit a customer issue or run a scenario from the simulation library.'}
-                        </Empty>
-                      ) : (
-                        shown.map((t) => (
-                          <button className="ticketrow" key={t.id} onClick={() => open(t.id)}>
-                            <span>
-                              <small>
-                                {t.customer_id} · {t.id.slice(0, 8)}
-                              </small>
-                              <strong>{t.title}</strong>
-                              <small>{t.agent ?? 'Awaiting triage'}</small>
-                            </span>
-                            <Badge s={t.status} />
-                            <ChevronRight size={16} />
-                          </button>
-                        ))
-                      )}
-                    </div>
+                    <ContextSummary tickets={items} show={() => navigate('Meko context')} />
+                    <TicketBoard
+                      tickets={shown}
+                      catalog={catalog}
+                      view={view}
+                      lane={lane}
+                      selected={id}
+                      onOpen={open}
+                      onMove={moveOnBoard}
+                      onCreate={() => {
+                        setRelated(null);
+                        composeTicket(true);
+                      }}
+                      filtered={Boolean(lane || merchant || label || needle)}
+                      onReset={reset}
+                    />
                   </>
                 )}
+                {page === 'Meko context' && <ContextLibrary tickets={items} open={openContext} />}
                 {page === 'Human review' && (
-                  <HumanReview items={items} busy={busy} run={run} open={open} />
+                  <>
+                    {reviewId && (
+                      <button className="quiet" onClick={() => setReviewId(null)}>
+                        Show all reviews
+                      </button>
+                    )}
+                    <HumanReview
+                      items={reviewId ? items.filter((t) => t.id === reviewId) : items}
+                      busy={busy}
+                      run={run}
+                      open={open}
+                    />
+                  </>
                 )}
                 {page === 'Knowledge gaps' && <Gaps gaps={gaps} busy={busy} run={run} />}
                 {page === 'Proof dashboard' && (
@@ -838,10 +1175,13 @@ function App() {
                 )}
               </>
             )}
-          </section>
+          </div>
         </main>
         {compose && (
-          <Dialog title="New support ticket" close={() => composeTicket(false)}>
+          <Dialog
+            title={related ? 'Create a related ticket' : 'New support ticket'}
+            close={() => composeTicket(false)}
+          >
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -851,13 +1191,17 @@ function App() {
                     String(f.get('title')),
                     String(f.get('description')),
                     String(f.get('customer')),
+                    readOrganization(f),
                   ),
                 );
               }}
             >
               <label>
                 Merchant
-                <select name="customer">
+                <select
+                  name="customer"
+                  defaultValue={related?.customer_id ?? merchant ?? undefined}
+                >
                   {catalog.map((s) => (
                     <option value={s.id} key={s.id}>
                       {s.merchant} · {s.region}
@@ -867,37 +1211,107 @@ function App() {
               </label>
               <label>
                 Subject
-                <input required maxLength={160} name="title" />
+                <input required maxLength={160} name="title" defaultValue={related?.title} />
               </label>
               <label>
                 Ticket description
-                <textarea required maxLength={4000} name="description" />
+                <textarea
+                  required
+                  maxLength={4000}
+                  name="description"
+                  defaultValue={related?.description}
+                />
               </label>
+              <OrganizationFields labels={related?.labels ?? []} />
               <button disabled={busy}>Submit ticket</button>
             </form>
           </Dialog>
         )}
         {library && (
-          <Dialog title="Simulation library" close={() => showLibrary(false)}>
-            {catalog.map((s) => (
-              <button
-                className="ticketrow"
-                disabled={busy}
-                key={s.id}
-                onClick={() => run(() => submit(s.title, s.description, s.id))}
+          <Dialog
+            title={simulation ? 'Simulate ticket' : 'Simulation library'}
+            close={() => {
+              showLibrary(false);
+              setSimulation(null);
+            }}
+          >
+            {simulation ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const f = new FormData(e.currentTarget);
+                  void run(() =>
+                    submit(
+                      simulation.title,
+                      simulation.description,
+                      simulation.id,
+                      readOrganization(f),
+                    ),
+                  );
+                }}
               >
-                <span>
-                  <small>
-                    {s.merchant} · {s.region}
-                  </small>
-                  <strong>{s.title}</strong>
-                </span>
-                <ArrowRight size={16} />
-              </button>
-            ))}
+                <button type="button" className="link" onClick={() => setSimulation(null)}>
+                  ← All scenarios
+                </button>
+                <h3>{simulation.title}</h3>
+                <p>
+                  {simulation.merchant} · {simulation.region}
+                </p>
+                <p>{simulation.description}</p>
+                <OrganizationFields
+                  labels={simulation.labels}
+                  deadline={new Date(Date.now() + simulation.deadlineHours * 3600000).toISOString()}
+                />
+                <button disabled={busy}>Submit simulation</button>
+              </form>
+            ) : (
+              catalog.map((s) => (
+                <button
+                  className="ticketrow"
+                  disabled={busy}
+                  key={s.id}
+                  onClick={() => setSimulation(s)}
+                >
+                  <span>
+                    <small>
+                      {s.merchant} · {s.region}
+                    </small>
+                    <strong>{s.title}</strong>
+                    <small>
+                      {s.labels.join(' · ')} · Due in {s.deadlineHours}h
+                    </small>
+                  </span>
+                  <ArrowRight size={16} />
+                </button>
+              ))
+            )}
           </Dialog>
         )}
-        {id && <TicketDetails id={id} close={() => open(null)} refresh={() => void reload()} />}
+        {id && (
+          <TicketDetails
+            key={id + initialTab}
+            id={id}
+            initialTab={initialTab}
+            tickets={items}
+            followUp={(ticket) => {
+              open(null);
+              setRelated(ticket);
+              composeTicket(true);
+            }}
+            openContext={openContext}
+            review={() => {
+              navigate('Human review');
+              setReviewId(id);
+            }}
+            merchantName={
+              catalog.find(
+                (entry) => entry.id === items.find((ticket) => ticket.id === id)?.customer_id,
+              )?.merchant
+            }
+            close={() => open(null)}
+            refresh={() => void reload()}
+          />
+        )}
         {busy && (
           <div role="status" className="working">
             Working…

@@ -37,7 +37,8 @@ Paths below are relative to /api. Write requests use application/json. Errors ca
 | POST /tickets | title, description and customer (scenario merchant ID). Returns 202 and ticket ID |
 | GET /tickets/:id | Ticket, resolution, evidence, ordered events and usage ledger |
 | GET /tickets/:id/events | SSE with durable event IDs. Optional after cursor |
-| POST /tickets/:id/process | Empty object to restart a queued or blocked ticket |
+| POST /tickets/:id/process | Start or retry a specialist when no durable learning has begun |
+| POST /tickets/:id/status | expected current status and target status. Records an operator move while protecting active processing and reconciliation |
 | POST /tickets/:id/review | action=approve, correct with cause/fix/reason, or reject with reason |
 | GET /tickets/:id/promotion | Exact reviewed remote text, digest, notice and identity |
 | POST /tickets/:id/promotion | confirmed=true and digest from preview |
