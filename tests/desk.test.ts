@@ -279,3 +279,122 @@ test('frontend client submits to Express and replays a blocked ticket over SSE',
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test('board moves persist across reads, guard concurrent diagnosis, and never write Meko memory', async () => {
+  const server = app().listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  const base = 'http://127.0.0.1:' + (server.address() as net.AddressInfo).port + '/api/tickets';
+  const id = await createTicket('Board transition', 'Operator assigned', 'alder');
+  const move = (expected: string, status: string) =>
+    fetch(base + '/' + id + '/status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ expected, status }),
+    });
+  try {
+    for (const [from, to] of [
+      ['queued', 'in_progress'],
+      ['in_progress', 'escalated'],
+      ['escalated', 'resolved'],
+    ]) {
+      assert.equal((await move(from, to)).status, 200);
+      assert.equal((await ticket(id)).status, to);
+    }
+    assert.equal((await move('queued', 'escalated')).status, 409);
+    const row = (await (await fetch(base)).json()).find((item: { id: string }) => item.id === id);
+    assert.equal(row.human_resolution, true);
+    assert.equal(row.has_memory, false);
+    assert.deepEqual(row.used_context, []);
+    assert.equal((await move('resolved', 'queued')).status, 200);
+    assert.equal((await traces(id)).filter((e) => e.stage === 'board_move').length, 4);
+    for (const state of ['processing', 'needs_reconciliation']) {
+      await db().query('UPDATE tickets SET status=$2 WHERE id=$1', [id, state]);
+      assert.equal((await move(state, 'queued')).status, 409);
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('a different specialist cites a promoted knowledge-base copy with its source ticket', async () => {
+  const source = await createTicket('Original checkout incident', 'DE issuer timeouts', 'alder');
+  recall = false;
+  await processTicket(source, { service, llm });
+  await review(source, { action: 'approve' }, service);
+  const confirmed = await preview(source, service);
+  await promote(source, true, confirmed.digest, service);
+  const reader = await createTicket('Platform escalation', 'DE issuer timeouts', 'alder');
+  const kbService = {
+    ...service,
+    call: (name: string, agent: string, conv: string, args: Obj = {}) =>
+      name === 'context_search'
+        ? Promise.resolve({
+            results: {
+              memory: [],
+              conversation: [],
+              knowledge_base: [{ id: 'indexed-kb-chunk', chunk_text: confirmed.text, score: 0.95 }],
+            },
+          })
+        : service.call(name, agent, conv, args),
+  };
+  const platform: Reasoner = {
+    async ask(role, schema, prompt, input, observe) {
+      if (prompt.startsWith('Classify'))
+        return schema.parse({
+          agent: 'platform',
+          category: 'checkout API',
+          read: 'payments',
+          runbookQuery: 'authentication',
+        });
+      return llm.ask(role, schema, prompt, input, observe);
+    },
+  };
+  await processTicket(reader, { service: kbService, llm: platform });
+  const result = await ticket(reader);
+  assert.equal(result.agent, 'nt-platform');
+  assert.equal(result.policy, 'REUSE');
+  assert.ok(Array.isArray(result.data.used));
+  assert.deepEqual(
+    result.data.used.map((hit: Obj) => [
+      hit.originTicketId,
+      hit.agent,
+      hit.source,
+      hit.sharedAtSearch,
+    ]),
+    [[source, 'nt-payments', 'knowledge_base', true]],
+  );
+});
+
+test('ticket labels and deadline survive creation, edits, and reads', async () => {
+  const server = app().listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  const root = 'http://127.0.0.1:' + (server.address() as net.AddressInfo).port + '/api';
+  const id = await createTicket('Metadata', 'Urgent support issue', 'alder', null, {
+    labels: ['checkout'], deadline: '2026-12-10T12:00:00.000Z',
+  });
+  try {
+    const response = await fetch(root + '/tickets/' + id + '/organization', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ labels: ['Urgent', 'urgent', 'checkout'], deadline: '2026-12-11T18:30:00.000Z' }),
+    });
+    assert.equal(response.status, 200);
+    const list = await (await fetch(root + '/tickets')).json();
+    const item = list.find((entry: {id: string}) => entry.id === id);
+    assert.deepEqual(item.labels, ['urgent', 'checkout']);
+    assert.equal(item.deadline, '2026-12-11T18:30:00.000Z');
+    const detail = await (await fetch(root + '/tickets/' + id)).json();
+    assert.deepEqual(detail.labels, item.labels);
+    assert.equal(detail.deadline, item.deadline);
+    assert.ok(detail.events.some((event: {stage: string}) => event.stage === 'organization_updated'));
+    const invalid = await fetch(root + '/tickets/' + id + '/organization', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ labels: ['checkout'], deadline: 'not a date' }),
+    });
+    assert.equal(invalid.status, 400);
+    assert.equal((await ticket(id)).deadline && new Date((await ticket(id)).deadline!).toISOString(), item.deadline);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

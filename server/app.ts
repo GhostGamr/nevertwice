@@ -3,8 +3,15 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { db } from './db';
 import { dbMode, Fault, hash, missing, safeError } from './config';
-import { addTicketComment, createTicket, event, ticket, traces } from './store';
-import { processTicket, scopedMeko } from './workflow';
+import {
+  addTicketComment,
+  createTicket,
+  moveTicket,
+  ticket,
+  traces,
+  updateTicketOrganization,
+} from './store';
+import { canProcessTicket, processTicket, scopedMeko } from './workflow';
 import { preview, promote, review, reviewInput } from './review';
 import { approveGap, draftGap, inspectLearning, verifyGap } from './gaps';
 import { metrics } from './metrics';
@@ -12,7 +19,15 @@ import { scenarios } from './catalog';
 import { Meko } from './meko';
 const uuid = z.uuid();
 const string = z.string().trim().min(1).max(4000);
-const submit = z.object({
+const organization = z.object({
+  labels: z
+    .array(z.string().trim().min(1).max(32))
+    .max(10)
+    .default([])
+    .transform((labels) => [...new Set(labels.map((label) => label.toLowerCase()))]),
+  deadline: z.iso.datetime({ offset: true }).nullable().default(null),
+});
+const submit = organization.extend({
   title: string.max(160),
   description: string,
   customer: z.enum(scenarios.map((s) => s.id)),
@@ -59,14 +74,25 @@ export function app() {
     res.json(
       (
         await db().query(
-          "SELECT id,title,description,customer_id,status,agent,policy,review,shared,(data ? 'memoryId') AS has_memory,(data ? 'humanResolution') AS human_resolution,created_at FROM tickets WHERE eval_run IS NULL ORDER BY created_at DESC",
+          `SELECT id,title,description,customer_id,status,agent,policy,review,shared,labels,deadline,
+          data->>'memoryId' AS memory_id, (data ? 'memoryId') AS has_memory,
+          (data ? 'humanResolution') AS human_resolution, created_at,
+          COALESCE((SELECT jsonb_agg(jsonb_build_object(
+            'id', hit->>'id', 'source', hit->>'source', 'agent', hit->>'agent',
+            'origin', COALESCE(hit->>'originTicketId', substring(hit->>'text' from '(?:^|\n)Ticket ([0-9a-fA-F-]{36})(?:\n|$)')),
+            'sharedAtSearch', hit->'sharedAtSearch'
+          )) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(data->'used')='array' THEN data->'used' ELSE '[]'::jsonb END) AS hit), '[]'::jsonb) AS used_context
+          FROM tickets WHERE eval_run IS NULL ORDER BY created_at DESC`,
         )
       ).rows,
     ),
   );
   a.post('/api/tickets', async (req, res) => {
     const b = submit.parse(req.body);
-    const id = await createTicket(b.title, b.description, b.customer);
+    const id = await createTicket(b.title, b.description, b.customer, null, {
+      labels: b.labels,
+      deadline: b.deadline,
+    });
     void processTicket(id).catch(() => {});
     res.status(202).json({ id });
   });
@@ -75,11 +101,14 @@ export function app() {
     const t = await ticket(id);
     res.json({
       ...t,
+      can_process: !t.eval_run && canProcessTicket(t),
       events: await traces(id),
-      comments: (await db().query(
-        'SELECT id,author,visibility,body,created_at FROM ticket_comments WHERE ticket_id=$1 ORDER BY created_at,id',
-        [id],
-      )).rows,
+      comments: (
+        await db().query(
+          'SELECT id,author,visibility,body,created_at FROM ticket_comments WHERE ticket_id=$1 ORDER BY created_at,id',
+          [id],
+        )
+      ).rows,
       usage: (
         await db().query(
           'SELECT agent,kind,operation,model,input_tokens,output_tokens,total_tokens FROM usage_ledger WHERE ticket_id=$1 ORDER BY id',
@@ -91,36 +120,22 @@ export function app() {
   a.post('/api/tickets/:id/process', async (req, res) => {
     const id = uuid.parse(req.params.id),
       t = await ticket(id);
-    const retryableEscalation =
-      t.status === 'escalated' &&
-      !t.data.learningStarted &&
-      !t.data.artifact &&
-      !t.data.memoryId &&
-      !t.eval_run;
-    if (
-      (!['queued', 'blocked'].includes(t.status) &&
-        !retryableEscalation &&
-        !(
-          t.status === 'failed' &&
-          !t.data.learningStarted &&
-          !t.data.artifact &&
-          !t.data.memoryId
-        )) ||
-      t.eval_run
-    )
-      throw new Fault(409, 'Ticket cannot be restarted');
-    if (retryableEscalation) {
-      await event(
-        id,
-        'retry_requested',
-        'human',
-        { reason: 'Operator requested a fresh diagnosis' },
-        { error: null },
-        'queued',
-      );
-    }
+    if (t.eval_run || !canProcessTicket(t)) throw new Fault(409, 'Ticket cannot be restarted');
     void processTicket(id).catch(() => {});
     res.status(202).json({ id });
+  });
+  a.post('/api/tickets/:id/organization', async (req, res) => {
+    await updateTicketOrganization(uuid.parse(req.params.id), organization.parse(req.body));
+    res.json({ saved: true });
+  });
+  a.post('/api/tickets/:id/status', async (req, res) => {
+    const input = z
+      .object({
+        expected: z.string().min(1),
+        status: z.enum(['queued', 'in_progress', 'escalated', 'resolved']),
+      })
+      .parse(req.body);
+    res.json(await moveTicket(uuid.parse(req.params.id), input.expected, input.status));
   });
   a.get('/api/tickets/:id/events', async (req, res) => {
     const id = uuid.parse(req.params.id);
@@ -158,11 +173,13 @@ export function app() {
   });
   a.post('/api/tickets/:id/comments', async (req, res) => {
     const id = uuid.parse(req.params.id);
-    const input = z.object({
-      visibility: z.enum(['internal', 'customer']),
-      body: string,
-      resolve: z.boolean().default(false),
-    }).parse(req.body);
+    const input = z
+      .object({
+        visibility: z.enum(['internal', 'customer']),
+        body: string,
+        resolve: z.boolean().default(false),
+      })
+      .parse(req.body);
     res.status(201).json(await addTicketComment(id, input.visibility, input.body, input.resolve));
   });
   a.post('/api/tickets/:id/review', async (req, res) => {

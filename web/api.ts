@@ -14,6 +14,13 @@ export async function api<T>(path: string, body?: unknown, signal?: AbortSignal)
   if (!res.ok) throw new Error(data.error || 'Support API request failed');
   return data as T;
 }
+export type ContextUse = {
+  id: string;
+  source: string;
+  agent: string | null;
+  origin: string | null;
+  sharedAtSearch: boolean | null;
+};
 export type Case = {
   id: string;
   title: string;
@@ -25,7 +32,11 @@ export type Case = {
   review: string;
   shared: boolean;
   created_at: string;
+  labels: string[];
+  deadline: string | null;
   has_memory?: boolean;
+  memory_id?: string | null;
+  used_context?: ContextUse[];
   human_resolution?: boolean;
 };
 export type Scenario = {
@@ -34,8 +45,11 @@ export type Scenario = {
   description: string;
   merchant: string;
   region: string;
+  labels: readonly string[];
+  deadlineHours: number;
 };
 export type Detail = Case & {
+  can_process: boolean;
   events: {
     id: string;
     agent: string;
@@ -45,7 +59,13 @@ export type Detail = Case & {
   }[];
   data: Record<string, unknown>;
   usage: Record<string, unknown>[];
-  comments: {id:string;author:string;visibility:'internal'|'customer';body:string;created_at:string}[];
+  comments: {
+    id: string;
+    author: string;
+    visibility: 'internal' | 'customer';
+    body: string;
+    created_at: string;
+  }[];
 };
 export type Gap = {
   id: string;

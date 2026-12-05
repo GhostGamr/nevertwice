@@ -61,20 +61,23 @@ export async function rankHits(hits: Hit[], run: string | null) {
   // A local review may invalidate a previously indexed copy. Local rows only label remote hits.
   const reviews = (
     await db().query(
-      `SELECT id::text,review,agent,data->>'memoryId' AS mid,data->>'memoryText' AS body
+      `SELECT id::text,review,shared,agent,data->>'memoryId' AS mid,data->>'memoryText' AS body
     FROM tickets WHERE data ? 'memoryId' AND eval_run IS NOT DISTINCT FROM $1::uuid`,
       [run],
     )
   ).rows;
   return hits
     .map((h) => {
-      const row = reviews.find((r) => r.mid === h.id || h.text.includes(r.id));
+      const origin = h.text.match(/(?:^|\n)Ticket ([a-f0-9-]{36})(?:\n|$)/i)?.[1];
+      const row = reviews.find((r) => r.mid === h.id || r.id === origin);
       const stale =
         row &&
         (row.review === 'rejected' || (row.review === 'corrected' && !h.text.includes(row.body)));
       return {
         ...h,
         agent: h.agent ?? row?.agent ?? null,
+        originTicketId: row?.id ?? null,
+        sharedAtSearch: !!row?.shared && h.source === 'knowledge_base',
         verified: !!row && ['approved', 'corrected'].includes(row.review) && !stale,
         excluded: !!stale,
       };
@@ -90,17 +93,18 @@ export async function rankHits(hits: Hit[], run: string | null) {
 const band = (s: number | null) => (s !== null && s >= 0.75 ? 2 : s !== null && s >= 0.5 ? 1 : 0);
 export const scopedMeko = (id: string | null, pack?: string) =>
   new Meko(pack, async (name, agent) => usage(id, agent, 'meko', name));
+export function canProcessTicket(t: { status: string; data: Obj }) {
+  return ['queued', 'in_progress', 'blocked', 'failed', 'escalated'].includes(t.status) &&
+    !t.data.learningStarted && !t.data.artifact && !t.data.memoryId;
+}
 export async function processTicket(
   id: string,
   options: { service?: MemoryService; llm?: Reasoner; pack?: string; prefix?: string } = {},
 ) {
   return locked(id, async () => {
     const t = await ticket(id);
-    if (
-      !['queued', 'blocked'].includes(t.status) &&
-      !(t.status === 'failed' && !t.data.learningStarted && !t.data.artifact && !t.data.memoryId)
-    )
-      throw new Fault(409, 'Ticket has already entered processing');
+    if (!canProcessTicket(t))
+      throw new Fault(409, 'A specialist cannot restart this ticket in its current state');
     const m = options.service ?? scopedMeko(id, options.pack),
       llm = options.llm ?? gemini;
     const prefix = options.prefix ?? 'nt-',
@@ -129,6 +133,9 @@ export async function processTicket(
         });
       };
     try {
+      if (t.status === 'escalated') {
+        await record('retry_requested', { reason: 'Operator requested a fresh diagnosis' });
+      }
       await record('triage', { title: t.title }, { error: null }, 'processing');
       if (!options.llm && (!process.env.GEMINI_API_KEY || !process.env.GEMINI_SPECIALIST_MODEL))
         throw new Fault(503, 'Configure GEMINI_API_KEY and GEMINI_SPECIALIST_MODEL');
